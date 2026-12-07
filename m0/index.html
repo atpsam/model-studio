@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>模型組合工作室 — M0 原型</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1c1915;
+    font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;
+    -webkit-user-select:none;user-select:none;}
+  body{cursor:none;}
+  #app{position:fixed;inset:0;}
+  #cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;font-size:34px;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));transform:translate(-200px,-200px);
+    transition:font-size .08s ease;}
+  #cursor.cut-ready{font-size:44px;}
+  #tooltip{position:fixed;z-index:90;pointer-events:none;background:rgba(20,18,14,.88);
+    color:#f0e8d8;font-size:13px;padding:4px 10px;border-radius:6px;
+    border:1px solid rgba(255,255,255,.15);white-space:nowrap;display:none;}
+  .panel{position:fixed;z-index:80;background:rgba(24,21,16,.82);
+    border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#e8e0d0;
+    padding:10px 14px;font-size:13px;line-height:1.75;}
+  #hud{left:14px;top:14px;max-width:280px;}
+  #hud h1{font-size:15px;margin:0 0 4px;color:#ffd98a;}
+  #hud .sub{color:#9a917f;font-size:11.5px;margin-bottom:6px;}
+  #checklist{right:14px;top:14px;width:225px;}
+  #checklist h2{font-size:13px;margin:0 0 4px;color:#ffd98a;}
+  #checklist ul{margin:0;padding:0;}
+  #checklist li{list-style:none;}
+  .todo{color:#9a917f;} .done{color:#8fd48a;}
+  #hint{left:50%;bottom:14px;transform:translateX(-50%);font-size:12.5px;color:#cfc6b2;
+    white-space:nowrap;}
+  #overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;
+    justify-content:center;background:rgba(10,8,6,.55);}
+  #overlay .card{background:#26211a;border:1px solid rgba(255,255,255,.15);
+    border-radius:14px;padding:30px 46px;text-align:center;color:#f0e8d8;}
+  #overlay h2{color:#ffd98a;margin:0 0 10px;font-size:22px;}
+  #overlay button{margin-top:14px;padding:8px 22px;font-size:14px;border-radius:8px;
+    border:1px solid rgba(255,255,255,.25);background:#3a332a;color:#f0e8d8;cursor:pointer;
+    font-family:inherit;}
+  #overlay button:hover{background:#4a423a;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="cursor">✋</div>
+<div id="tooltip"></div>
+
+<div id="hud" class="panel">
+  <h1>模型組合工作室</h1>
+  <div class="sub">M0 原型 — 手感驗證（規格 §17）</div>
+  <div id="hudHeld">手持：—</div>
+  <div id="hudCut">已剪下零件：0 / 3</div>
+</div>
+
+<div id="checklist" class="panel">
+  <h2>M0 驗證清單</h2>
+  <ul>
+    <li id="chkLid"  class="todo">☐ 掀開盒蓋</li>
+    <li id="chkTray" class="todo">☐ 取出流道板托盘</li>
+    <li id="chkTool" class="todo">☐ 拿起模型剪</li>
+    <li id="chkCut"  class="todo">☐ 剪下 3 個零件</li>
+    <li id="chkSpin" class="todo">☐ 旋轉零件檢查</li>
+  </ul>
+</div>
+
+<div id="hint" class="panel">
+  左鍵按住＝抓取／搬運　·　右鍵拖曳＝旋轉零件　·　滾輪＝縮放　·　持剪時对准澆口光點按左鍵＝剪
+</div>
+
+<div id="overlay"><div class="card">
+  <h2>✂️ M0 原型完成</h2>
+  <p id="ovText"></p>
+  <button onclick="location.reload()">重新來過</button>
+</div></div>
+
+<script src="three.min.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
