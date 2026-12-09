@@ -185,8 +185,9 @@ trayBase.userData = { isTray: true };
 trayGroup.add(trayBase);
 
 // ---------- assembly BASE stand (mat back edge; root parts anchor here) ----------
+// 第五轮修正：模型台从盒前壁下方前移 0.4——不再被盒子壓住
 const baseGroup = new THREE.Group();
-baseGroup.position.set(0, 0.02, -0.55);
+baseGroup.position.set(0, 0.02, -0.15);
 baseGroup.userData = { isBase: true };
 const basePlate = new THREE.Mesh(
   new THREE.CylinderGeometry(0.55, 0.6, 0.06, 24),
@@ -243,20 +244,7 @@ toolGroup.position.copy(TOOL_HOME.pos);
 toolGroup.rotation.copy(TOOL_HOME.rot);
 scene.add(toolGroup);
 
-// sandpaper block (on desk beside bucket)
-const sandGroup = new THREE.Group();
-const sandBlock = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.22),
-  new THREE.MeshStandardMaterial({ color: 0xc9b28a, roughness: 0.95 }));
-sandBlock.castShadow = true;
-const sandFace = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.20),
-  new THREE.MeshStandardMaterial({ color: 0x6a6f75, roughness: 1 }));
-sandFace.position.y = 0.055;
-sandGroup.add(sandBlock, sandFace);
-sandGroup.traverse(function (o) { if (o.isMesh) o.userData = { isSand: true }; });
-const SAND_HOME = { pos: new THREE.Vector3(-4.1, 0.06, -0.5), rot: new THREE.Euler(0, 0.4, 0) };
-sandGroup.position.copy(SAND_HOME.pos);
-sandGroup.rotation.copy(SAND_HOME.rot);
-scene.add(sandGroup);
+// （第四轮修正b：桌上砂紙已移除——打磨統一走入零件放大後的 1銼刀/2砂紙 模式）
 
 // paint jars decoration (right side)
 [[5.2, -1.6, 0x9db4c8], [5.7, -1.2, 0xc8b49d], [5.0, -1.0, 0x7a9a6d]].forEach(function (j) {
@@ -405,10 +393,9 @@ function stepTweens(dt) {
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 const lastMouse = { x: -999, y: -999 };
-let mode = 'idle';            // idle | lidDrag | trayDrag | partCarry | toolCarry | sandCarry
+let mode = 'idle';            // idle | lidDrag | trayDrag | partCarry | toolCarry
 let heldTool = false;
 let toolEverHeld = false;
-let heldSand = false;
 let sandEverUsed = false;
 let heldPart = null;
 let rotating = false;
@@ -801,6 +788,58 @@ function addChip(ps) {
   ps.hasChip = true;
 }
 
+// 第四轮：尖角标记（打磨磨平）＋磨過頭刮傷＋浮動 labels
+const tipMat = new THREE.MeshStandardMaterial({ color: 0xfff6dd, roughness: 0.35 });
+const scratchMat = new THREE.MeshStandardMaterial({ color: 0x6a5f52, roughness: 0.9 });
+function addTips(ps) {
+  ps.tips = ps.tips || [];
+  ps.mesh.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(ps.mesh);
+  const corners = [
+    [bb.min.x, bb.max.y - 0.02, bb.min.z], [bb.max.x, bb.max.y - 0.02, bb.min.z],
+    [bb.min.x, bb.max.y - 0.02, bb.max.z], [bb.max.x, bb.max.y - 0.02, bb.max.z]];
+  const n = 2 + Math.floor(Math.random() * 2);
+  const idx = [0, 1, 2, 3].sort(function () { return Math.random() - 0.5; }).slice(0, n);
+  idx.forEach(function (ci) {
+    const c = new THREE.Vector3(corners[ci][0], corners[ci][1], corners[ci][2]);
+    ps.mesh.worldToLocal(c);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 5), tipMat);
+    tip.position.copy(c);
+    tip.rotation.set(Math.random() * 0.6 - 0.3, 0, Math.random() * 0.6 - 0.3);
+    ps.mesh.add(tip);
+    ps.tips.push(tip);
+  });
+}
+function addScratch(ps) {
+  ps.scratchCount = (ps.scratchCount || 0) + 1;
+  ps.mesh.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(ps.mesh);
+  const p = new THREE.Vector3(
+    bb.min.x + 0.05 + Math.random() * Math.max(0.01, (bb.max.x - bb.min.x) - 0.1),
+    bb.max.y - 0.015,
+    bb.min.z + Math.random() * (bb.max.z - bb.min.z));
+  ps.mesh.worldToLocal(p);
+  const sc = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.01, 0.03), scratchMat);
+  sc.position.copy(p);
+  sc.rotation.y = Math.random() * Math.PI;
+  ps.mesh.add(sc);
+}
+let tipHoldUntil = 0; // 修正d：重要 toast（打磨完成）短路帶資訊 tooltip 的覆蓋
+function floatLabel(ps, text, dur) {
+  const s = makeTextSprite(text);
+  scene.add(s);
+  // 修正d：標籤放在零件「實際頂面」之上（放大時也不擋零件）
+  ps.mesh.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(ps.mesh);
+  const wp = new THREE.Vector3(); ps.mesh.getWorldPosition(wp);
+  s.position.set(wp.x, Math.max(bb.max.y, wp.y + 0.2) + 0.28, wp.z);
+  setTimeout(function () {
+    scene.remove(s);
+    if (s.material.map) s.material.map.dispose();
+    s.material.dispose();
+  }, dur || 1300);
+}
+
 function cutPart(partId, cutQuality) {
   const ps = partStates[partId];
   if (!ps || ps.state !== 'onBoard') return;
@@ -827,6 +866,7 @@ function cutPart(partId, cutQuality) {
     addChip(ps);
   } else {
     addBurrs(ps);  // both perfect & normal get burrs (must sand)
+    addTips(ps);   // 第四轮：尖角标记—打磨可磨平
   }
   
   // toss toward a random mat spot (55 parts shouldn't all land on one point)
@@ -843,17 +883,35 @@ function cutPart(partId, cutQuality) {
   updateChecklist();
 }
 
-// ---------- sanding (remove burrs) ----------
+// ---------- sanding (remove burrs, 第四轮：先毛邊→再尖角；全平滑給提示) ----------
 function sandPart(ps) {
-  if (ps.burrs.length === 0) return;
-  const burr = ps.burrs.pop();
-  sandEverUsed = true;
-  sndSand();
-  // M1 修正：縮小消失動畫——毛邊被磨掉的過程清楚可見
-  tween(0.25, function (k) {
-    const s = Math.max(0.001, 1 - k);
-    burr.scale.set(s, s, s);
-  }, function () { if (burr.parent) burr.parent.remove(burr); });
+  if (ps.burrs.length > 0) {
+    const burr = ps.burrs.pop();
+    sandEverUsed = true;
+    sndSand();
+    // M1 修正：縮小消失動畫——毛邊被磨掉的過程清楚可見
+    tween(0.25, function (k) {
+      const s = Math.max(0.001, 1 - k);
+      burr.scale.set(s, s, s);
+    }, function () { if (burr.parent) burr.parent.remove(burr); });
+  } else if (ps.tips && ps.tips.length > 0) {
+    // 第四轮：毛邊磨完換磨尖角（同樣縮小消失動畫）
+    const tip = ps.tips.pop();
+    sandEverUsed = true;
+    sndSand();
+    tween(0.25, function (k) {
+      const s = Math.max(0.001, 1 - k);
+      tip.scale.set(s, s, s);
+    }, function () { if (tip.parent) tip.parent.remove(tip); });
+  } else {
+    return;
+  }
+  if (ps.burrs.length === 0 && (!ps.tips || ps.tips.length === 0) && !ps.smoothFlag) {
+    ps.smoothFlag = true;
+    // 修正d：精細模式下用 toast 提示（3D 標籤會與名牌重疊擋畫面）
+    if (heldPart === ps && detail.bar) { showTooltip('✨ ' + ps.id + ' 表面打磨平滑'); tipHoldUntil = performance.now() + 1800; }
+    else floatLabel(ps, ps.id + ' 表面平滑 ✔');
+  }
   refreshHUD();
   updateChecklist();
 }
@@ -932,7 +990,10 @@ function buildGhosts(ps) {
     const link = ASSEMBLY_LINKS[i];
     if (link.from !== ps.id) continue;
     const tp = partStates[link.to];
-    if (!tp || tp.state !== 'assembled') continue;
+    // 第五轮修正：目标零件「已组装」或「剪下后静置在 MAT 上」都可作为组装目标
+    // ——零件可在切割垫上互相组装成群组，根零件再整组搬到模型台
+    if (!tp || (tp.state !== 'assembled' && tp.state !== 'cut')) continue;
+    if (tp.falling && !tp.falling.settled) continue;
     const key = slotKey(link);
     if (occupiedSlots.has(key)) continue;
     const geo = new THREE.BoxGeometry(def.size[0], def.size[1], def.size[2]);
@@ -1035,12 +1096,14 @@ function startCarry(ps) {
   buildGhosts(ps);
   setCursor('fist');
   showCarryLabel(ps);
+  openDetailUI(ps);   // 第四轮：拿起即進入精細打磨模式（放大＋工具列）
   refreshHUD();
 }
 
 function trySnapOrDrop() {
   const ps = heldPart;
   if (!ps) { mode = 'idle'; return; }
+  closeDetailInstant();   // 第四轮：先還原放大/相機/工具列再落地
   let best = null, bestD = 44;
   for (let i = 0; i < ghosts.length; i++) {
     const sp = worldToScreen(ghosts[i].mesh.position);
@@ -1137,7 +1200,7 @@ function closeManual() {
   manualOpen = false;
   manualOvEl.style.display = 'none';
   document.body.style.cursor = 'none';
-  setCursor((heldTool || heldSand || heldPart) ? 'fist' : 'palm');
+  setCursor((heldTool || heldPart) ? 'fist' : 'palm');
   highlightIds = [];
   document.querySelectorAll('.mstep').forEach(function (el) { el.classList.remove('hl'); });
 }
@@ -1149,7 +1212,7 @@ function setCursor(kind) {
   // M1 手感修正：持物時完全隱藏 emoji（✊ 會擋住 3D 工具/零件導致無法對準），
   // 改用定位在滑鼠實際點的精準小十字準星；空手時保留 ✋
   // 注意：拖曳盒蓋/托盘結束等路徑會傳 'palm'，但若仍持物必须維持隐藏（自動降級）
-  const palm = (kind === 'palm') && !heldTool && !heldSand && !heldPart;
+  const palm = (kind === 'palm') && !heldTool && !heldPart;
   if (palm) {
     cursorEl.style.display = '';
     cursorEl.textContent = '✋';
@@ -1157,13 +1220,13 @@ function setCursor(kind) {
   } else {
     cursorEl.style.display = 'none';
     // M1 修正：持剪/砂紙時不顯示圓圈游標——刀鋒/砂紙本體即瞄準indicator
-    crosshairEl.style.display = (heldTool || heldSand) ? 'none' : 'block';
+    crosshairEl.style.display = heldTool ? 'none' : 'block';
     crosshairEl.style.left = lastMouse.x + 'px';
     crosshairEl.style.top = lastMouse.y + 'px';
   }
 }
 function refreshHUD() {
-  hudHeldEl.textContent = '手持：' + (heldTool ? '模型剪' : heldSand ? '砂紙' : heldPart ? heldPart.id + '·' + heldPart.name : '—');
+  hudHeldEl.textContent = '手持：' + (heldTool ? '模型剪' : heldPart ? heldPart.id + '·' + heldPart.name : '—');
   hudCutEl.textContent = '已剪下：' + cutsDone + ' / 55';
   hudAsmEl.textContent = '已組裝：' + reqAsm() + ' / ' + REQUIRED_TOTAL + '（必要件）';
 }
@@ -1180,8 +1243,21 @@ function updateChecklist() {
   setChk(document.getElementById('chkAsm'), reqAsm() >= REQUIRED_TOTAL, '組裝必要件（' + reqAsm() + '/' + REQUIRED_TOTAL + '）');
 }
 let completedShown = false;
+// 第五轮修正：MAT 上组装的群组不算「完成」——必要件每个群组的根零件都要落在模型台上
+function isAnchoredToBase(mesh) {
+  let m = mesh;
+  while (m.parent && m.parent !== scene) {
+    if (m.parent === baseGroup) return true;
+    m = m.parent;
+  }
+  return false;
+}
 function checkCompletion() {
   if (reqAsm() >= REQUIRED_TOTAL && !completedShown) {
+    for (let i = 0; i < allParts.length; i++) {
+      const ps = allParts[i];
+      if (ps.state === 'assembled' && !isAnchoredToBase(ps.mesh)) return;   // 还有群组留在 MAT 上
+    }
     completedShown = true;
     setTimeout(function () {
       ovTitleEl.textContent = '🎉 M1 完成';
@@ -1214,7 +1290,6 @@ function pickAt(cx, cy) {
         if (ud.isLid) return { kind: 'lid', point: h.point };
         if (ud.isTray) return { kind: 'tray', point: h.point };
         if (ud.isTool) return { kind: 'tool', point: h.point };
-        if (ud.isSand) return { kind: 'sand', point: h.point };
         if (ud.isBook) return { kind: 'book', point: h.point };
         if (ud.isBase) return { kind: 'base', point: h.point };
       }
@@ -1281,29 +1356,11 @@ function returnToolHome() {
   setCursor('palm');
   refreshHUD();
 }
-function returnSandHome() {
-  heldSand = false;
-  const sp = sandGroup.position.clone();
-  tween(0.3, function (k) { sandGroup.position.lerpVectors(sp, SAND_HOME.pos, k); });
-  mode = 'idle';
-  setCursor('palm');
-  refreshHUD();
-}
 function pickUpTool() {
   if (heldPart) { showTooltip('先放下零件再拿工具'); return; }
-  if (heldSand) returnSandHome();
   heldTool = true;
   toolEverHeld = true;
   mode = 'toolCarry';
-  sndPop();
-  setCursor('fist');
-  refreshHUD();
-}
-function pickUpSand() {
-  if (heldPart) { showTooltip('先放下零件再拿砂紙'); return; }
-  if (heldTool) returnToolHome();
-  heldSand = true;
-  mode = 'sandCarry';
   sndPop();
   setCursor('fist');
   refreshHUD();
@@ -1328,45 +1385,6 @@ function endTrayDrag() {
   setCursor('palm');
 }
 
-// ---------- 打磨 ----------
-let lastSandTick = 0;
-let sandTipText = '';
-function trySandAt() {
-  if (!heldSand) { sandTipText = ''; return; }
-  const now = performance.now();
-  const canTick = now - lastSandTick > 240;   // 節流：摩擦時每 0.24s 磨掉一根
-  let hovered = null, hoveredD = 1e9;
-  for (let i = 0; i < allParts.length; i++) {
-    const ps = allParts[i];
-    if (ps.state !== 'cut' || ps.burrs.length === 0) continue;
-    // M1 修正：命測放寬——游標接近任一毛邊(40px)或零件本體(34px)即算打磨该件
-    let hit = false;
-    for (let j = ps.burrs.length - 1; j >= 0; j--) {
-      const wp = new THREE.Vector3();
-      ps.burrs[j].getWorldPosition(wp);
-      const sp = worldToScreen(wp);
-      if (Math.hypot(sp.x - lastMouse.x, sp.y - lastMouse.y) < 40) { hit = true; break; }
-    }
-    if (!hit) {
-      const wc = new THREE.Vector3();
-      ps.mesh.getWorldPosition(wc);
-      const sc = worldToScreen(wc);
-      if (Math.hypot(sc.x - lastMouse.x, sc.y - lastMouse.y) < 34) hit = true;
-    }
-    if (!hit) continue;
-    // 多件重疊時取離游標最近者
-    const wc2 = new THREE.Vector3();
-    ps.mesh.getWorldPosition(wc2);
-    const sc2 = worldToScreen(wc2);
-    const dd = Math.hypot(sc2.x - lastMouse.x, sc2.y - lastMouse.y);
-    if (dd < hoveredD) { hoveredD = dd; hovered = ps; }
-  }
-  if (hovered && canTick) { sandPart(hovered); lastSandTick = now; }
-  sandTipText = hovered
-    ? ('打磨 ' + hovered.id + '・' + hovered.name + ' — 剩餘毛邊 ' + hovered.burrs.length + (hovered.burrs.length === 0 ? '（已平滑 ✔）' : ''))
-    : '';
-}
-
 // ---------- tooltip ----------
 let tooltipTimer = null;
 let ownTooltip = false;
@@ -1380,6 +1398,170 @@ function showTooltip(text) {
   tooltipTimer = setTimeout(function () { tooltipEl.style.display = 'none'; }, 1600);
 }
 
+// ============================================================
+// 第四轮（2026-12-07）：精細打磨模式
+// 拿起零件 → 局部放大＋旁側浮出工具列（[銼刀][完成]，預留[上色]接口=M2）
+// → 選銼刀：場景真實出現 3D 銼刀（木柄＋鋼刃＋單面銼齒）進入持物手
+// → 左鍵按住、游標在零件附近往復磨 = 打磨：先磨掉毛邊→再磨平尖角
+// → 磨過頭（毛邊尖角都磨完還繼續磨）→ 表面刮傷（不可逆）
+// → 右鍵：銼刀翻面（無齒面不能磨，提示用）
+// 修正b：桌上砂紙已移除；打磨工具改由鍵盤 1＝銼刀（粗快醜）／2＝砂紙（細慢美觀）選擇
+// ============================================================
+const detail = { bar: false, working: false, part: null, tool: null, flipped: false, savedCam: null };
+let fileGroup = null, fileKick = 0, camExitAnim = false;
+let lastDetailTick = 0, lastRubX = -999, lastRubY = -999;
+const dtlBarEl = document.getElementById('detailBar');
+const dtlIdEl = document.getElementById('dtlId');
+const dtlStatusEl = document.getElementById('dtlStatus');
+const dtlFileBtn = document.getElementById('dtlFile');
+const dtlPaperBtn = document.getElementById('dtlPaper');
+const dtlCloseBtn = document.getElementById('dtlClose');
+
+function makeFileTool() {
+  // 真實銼刀：木柄＋鋼刃＋頂面銼齒（只有 +y 面有齒＝打磨面）
+  // 外層 group 管方向（刃朝左上）、內層 inner 管翻面（繞刃軸翻 → 齒面朝下）
+  const g = new THREE.Group();
+  const inner = new THREE.Group();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.85 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9c2cc, roughness: 0.35, metalness: 0.55 });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0x5d666f, roughness: 0.6, metalness: 0.4 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.2, 10), woodMat);
+  handle.rotation.z = Math.PI / 2; handle.position.set(-0.2, 0, 0);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.022, 0.075), steelMat);
+  blade.position.set(0.08, 0, 0);
+  inner.add(handle); inner.add(blade);
+  for (let i = 0; i < 9; i++) {
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.008, 0.075), toothMat);
+    t.position.set(-0.06 + i * 0.035, 0.015, 0);
+    inner.add(t);
+  }
+  g.add(inner);
+  g.userData.inner = inner;
+  g.scale.setScalar(1.3);   // 零件放大 1.9× 后銼刀同步放大，比例协调、看得清楚
+  g.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+function makePaperTool() {
+  // 砂紙（修正b）：對折 V 形、研磨面朝上——細・慢・美觀不刮傷
+  const g = new THREE.Group();
+  const backMat = new THREE.MeshStandardMaterial({ color: 0xd8cbb2, roughness: 0.9 });
+  const abrasMat = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 1 });
+  const half = new THREE.Group();
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.2), backMat);
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.006, 0.19), abrasMat);
+  face.position.y = 0.009;
+  half.add(sheet); half.add(face);
+  half.rotation.x = 0.45;
+  half.position.set(0.05, 0, 0);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.07),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.85 }));
+  grip.position.set(-0.17, 0, 0);
+  g.add(half); g.add(grip);
+  g.userData.inner = null;         // 砂紙兩面都能磨，不必翻面
+  g.scale.setScalar(1.3);
+  g.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+function openDetailUI(ps) {
+  detail.bar = true; detail.part = ps;
+  detail.flipped = false;
+  dtlIdEl.textContent = ps.id + ' · ' + ps.name;
+  dtlFileBtn.classList.remove('active');
+  dtlPaperBtn.classList.remove('active');
+  dtlBarEl.style.display = 'block';
+  // 修正b：工具列固定於畫面上方中央（CSS），不再釘選在零件旁——永不擋住零件
+}
+function startWork(tool) {
+  if (!detail.bar || !heldPart) return;
+  if (detail.working && detail.tool === tool) return;
+  if (detail.working) stopWorkTool();   // 1↔2 直接換工具（相機保持放大）
+  detail.working = true; detail.tool = tool;
+  if (!detail.savedCam) detail.savedCam = { dist: camDist, target: camTarget.clone() };
+  fileGroup = (tool === 'file') ? makeFileTool() : makePaperTool();
+  scene.add(fileGroup);
+  // 初始定位在零件右下側（工作面朝左上＝對著零件）
+  fileGroup.position.set(heldPart.mesh.position.x + 0.18, heldPart.mesh.position.y + 0.06, heldPart.mesh.position.z + 0.18);
+  fileGroup.rotation.set(-0.12, 2.36, 0.10);
+  dtlFileBtn.classList.toggle('active', tool === 'file');
+  dtlPaperBtn.classList.toggle('active', tool === 'paper');
+  showTooltip(tool === 'file'
+    ? '銼刀：粗・快・磨過頭會刮傷——零件已定住，移动工具來回磨'
+    : '砂紙：細・慢・美觀不刮傷——零件已定住，移动工具來回磨');
+  const d0 = camDist, d1 = Math.min(d0, 7.0);   // 局部放大
+  tween(0.35, function (k) { camDist = d0 + (d1 - d0) * k; placeCamera(); });
+}
+function stopWorkTool() {
+  detail.working = false; detail.tool = null; detail.flipped = false;
+  if (fileGroup) { scene.remove(fileGroup); fileGroup = null; }
+  dtlFileBtn.classList.remove('active');
+  dtlPaperBtn.classList.remove('active');
+}
+function endWorkCam(instant) {
+  const s = detail.savedCam;
+  if (!s) return;
+  if (instant) { camDist = s.dist; camTarget.copy(s.target); placeCamera(); detail.savedCam = null; return; }
+  camExitAnim = true;
+  const d0 = camDist, tg = camTarget.clone();
+  tween(0.4, function (k) {
+    camDist = d0 + (s.dist - d0) * k;
+    camTarget.lerpVectors(tg, s.target, k);
+    placeCamera();
+  }, function () { camExitAnim = false; detail.savedCam = null; });
+}
+function closeDetailSoft() {   // [完成]：收工具還原放大，零件仍手持（繼續自由搬運）
+  if (!detail.bar) return;
+  detail.bar = false;
+  dtlBarEl.style.display = 'none';
+  stopWorkTool();
+  endWorkCam(false);
+}
+function closeDetailInstant() { // 放下/吸附前強制還原（instant，避免狀態殘留）
+  if (!detail.bar && !detail.working) return;
+  detail.bar = false;
+  dtlBarEl.style.display = 'none';
+  stopWorkTool();
+  endWorkCam(true);
+  if (heldPart) heldPart.mesh.scale.setScalar(0.7);
+}
+function tryDetailRub(cx, cy) {
+  if (!detail.working || !heldPart) return;
+  if (detail.tool === 'file' && detail.flipped) return;   // 只有銼刀有翻面概念
+  if (Math.hypot(cx - lastRubX, cy - lastRubY) < 12) return;   // 需要實際往復移動
+  lastRubX = cx; lastRubY = cy;
+  const wp = new THREE.Vector3(); heldPart.mesh.getWorldPosition(wp);
+  const sp = worldToScreen(wp);
+  if (Math.hypot(sp.x - cx, sp.y - cy) > 120) return;          // 游標須在零件附近才磨得到
+  const now = performance.now();
+  const isFile = detail.tool === 'file';
+  const tickMs = isFile ? 150 : 420;   // 銼刀粗而快／砂紙細而慢
+  if (now - lastDetailTick < tickMs) return;
+  lastDetailTick = now;
+  fileKick = 1;
+  sandEverUsed = true;
+  const had = heldPart.burrs.length > 0 || ((heldPart.tips || []).length > 0);
+  if (had) {
+    sandPart(heldPart);   // 內部含音效＋HUD
+  } else if (isFile) {
+    sndSand();            // 銼刀磨過頭：沒得磨了，開始刮傷表面（粗・醜）
+    heldPart.overCount = (heldPart.overCount || 0) + 1;
+    if (heldPart.overCount >= 3 && (heldPart.scratchCount || 0) < 3) {
+      addScratch(heldPart);
+      heldPart.overFlagged = true;
+      sndThud(0.1);
+      showTooltip('磨過頭了——銼刀把表面刮傷了！');
+    }
+  } else {
+    sndSand();            // 砂紙永遠不刮傷——美觀結尾
+    heldPart.overCount = (heldPart.overCount || 0) + 1;
+    if (heldPart.overCount % 6 === 1) showTooltip('表面已經很平滑了✨（砂紙不會刮傷）');
+  }
+  refreshHUD();
+  updateChecklist();
+}
+dtlFileBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('file'); });
+dtlPaperBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('paper'); });
+dtlCloseBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeDetailSoft(); });
+
 // ---------- 输入事件 ----------
 window.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
@@ -1389,6 +1571,8 @@ function onPointerMove(e) {
   crosshairEl.style.left = e.clientX + 'px';
   crosshairEl.style.top = e.clientY + 'px';
   if (manualOpen) return;
+  if (e.target && e.target.closest && e.target.closest('.dtl-ui')) return;  // 第四轮：工具列上不触发游戏动作
+  if (detail.working) tryDetailRub(e.clientX, e.clientY);   // 第四轮：銼刀打磨判定
 
   if (rotating && rotatingPart) {
     const dx = e.clientX - rotLastX, dy = e.clientY - rotLastY;
@@ -1417,7 +1601,8 @@ function onPointerMove(e) {
     }
     return;
   }
-  if (mode === 'partCarry' && heldPart) {
+  if (mode === 'partCarry' && heldPart && !detail.working) {
+    // 第四轮修正：打磨工作中（銼刀或砂紙）零件定住（游標改控制工具），其餘時候零件跟游標
     const p = rayOnPlane(carryPlane);
     if (p) {
       heldPart.mesh.position.set(clamp(p.x, -7.5, 7.5), 0.9, clamp(p.z, -4.5, 5));
@@ -1427,33 +1612,26 @@ function onPointerMove(e) {
     tooltipEl.style.display = 'block';
     tooltipEl.textContent = heldPart.id + '・' + heldPart.name + (ghostTargetCount === 0
       ? '（尚無可組接口—組裝順序自由：先組其他零件，或暫放底座）'
-      : '（绿色幽霊＝可裝位置・右键旋转・左键放/吸附）');
+      : '（绿色幽霊＝可裝位置・右键旋转・左键点击放置／吸附）');
     tooltipEl.style.left = (lastMouse.x + 18) + 'px';
     tooltipEl.style.top = (lastMouse.y + 14) + 'px';
     return;
   }
-  if (heldSand) { trySandAt(); }  // M1 修正：以持物狀態為準（拖曳盒蓋等會重置 mode）
   updateGateProximity();
-  // tooltip: 持零件或对准澆口時顯示
-  if (heldPart) {
+  // tooltip: 持零件或对准澆口時顯示（打磨完成 toast 顯示短期內不覆蓋）
+  if (heldPart && performance.now() >= tipHoldUntil) {
     ownTooltip = true;
     tooltipEl.style.display = 'block';
     tooltipEl.textContent = heldPart.id + '・' + heldPart.name + (ghostTargetCount === 0
       ? '（尚無可組接口—組裝順序自由：先組其他零件，或暫放底座）'
-      : '（绿色幽霊＝可裝位置・右键旋转・左键放/吸附）');
+      : '（绿色幽霊＝可裝位置・右键旋转・左键点击放置／吸附）');
     tooltipEl.style.left = (lastMouse.x + 18) + 'px';
     tooltipEl.style.top = (lastMouse.y + 14) + 'px';
   } else if (nearGatePart) {
     const q = cutQualityFor(nearGatePart);
     ownTooltip = true;
     tooltipEl.style.display = 'block';
-    tooltipEl.textContent = nearGatePart.name + ' 澆口（' + (q === 'perfect' ? '完美角度！' : q === 'normal' ? '普通' : '偏掉—会缺角！') + '）';
-    tooltipEl.style.left = (lastMouse.x + 18) + 'px';
-    tooltipEl.style.top = (lastMouse.y + 14) + 'px';
-  } else if (heldSand && sandTipText) {
-    ownTooltip = true;
-    tooltipEl.style.display = 'block';
-    tooltipEl.textContent = sandTipText;
+    tooltipEl.textContent = nearGatePart.id + '・' + nearGatePart.name + ' 澆口（' + (q === 'perfect' ? '完美角度！' : q === 'normal' ? '普通' : '偏掉—会缺角！') + '）';
     tooltipEl.style.left = (lastMouse.x + 18) + 'px';
     tooltipEl.style.top = (lastMouse.y + 14) + 'px';
   } else if (ownTooltip) {
@@ -1465,8 +1643,18 @@ function onPointerMove(e) {
 function onPointerDown(e) {
   ensureAudio();
   if (manualOpen) return;
+  if (e.target && e.target.closest && e.target.closest('.dtl-ui')) return;  // 第四轮：工具列点击不穿透
   updatePointer(e);
+  lastRubX = -999; lastRubY = -999;
   if (e.button === 2) {
+    // 第四轮：右鍵＝工作狀態翻面銼刀／手持工具自動飛回原位（不用再瞄小熱區）
+    if (detail.working && detail.tool === 'paper') { showTooltip('砂紙兩面都能磨，不用翻面'); return; }
+    if (detail.working && detail.tool === 'file') {
+      detail.flipped = !detail.flipped;
+      showTooltip(detail.flipped ? '翻面了——無齒面不能打磨，再右鍵翻回来' : '翻回来了——銼齒朝上，可以打磨');
+      return;
+    }
+    if (heldTool) { returnToolHome(); return; }
     rotating = true;
     rotLastX = e.clientX; rotLastY = e.clientY;
     rotatingPart = heldPart || nearestLoosePart(70);
@@ -1474,6 +1662,10 @@ function onPointerDown(e) {
     return;
   }
   if (e.button !== 0) return;
+
+  // 第四轮修正：黏性搬运——手持零件时，左键点击＝先放下（点工具列已被上方 guard 挡下，
+  // 所以拿起后可以自由点[銼刀][完成]；放下后同一击不再触发其他拾取）
+  if (heldPart && mode === 'partCarry') { trySnapOrDrop(); return; }
 
   const hit = pickAt(e.clientX, e.clientY);
 
@@ -1493,7 +1685,6 @@ function onPointerDown(e) {
 
   if (!hit) {
     if (heldTool) returnToolHome();
-    if (heldSand) returnSandHome();
     return;
   }
 
@@ -1505,12 +1696,12 @@ function onPointerDown(e) {
       startTrayDrag(e);
       break;
     case 'tool': pickUpTool(); break;
-    case 'sand': pickUpSand(); break;
     case 'book': openManual(); break;
     case 'base': showTooltip('組裝底座：根零件可以先裝在这里'); break;
     case 'part': {
       const ps = hit.ps;
       if (!ps) break;
+      if (heldPart === ps) break;   // 第四轮：已手持此件時不重複觸發（避免重開工具列）
       if (ps.state === 'assembled') { detachPart(ps); startCarry(ps); }
       else if (ps.state === 'cut') { startCarry(ps); }
       else if (ps.state === 'onBoard') {
@@ -1536,25 +1727,32 @@ function nearestLoosePart(px) {
 }
 
 function onPointerUp(e) {
+  if (e.target && e.target.closest && e.target.closest('.dtl-ui')) return;  // 第四轮
   if (e.button === 2) { rotating = false; rotatingPart = null; return; }
   if (manualOpen) return;
   if (mode === 'lidDrag') { mode = 'idle'; setCursor('palm'); updateChecklist(); }
   else if (mode === 'trayDrag') { endTrayDrag(); updateChecklist(); }
-  else if (mode === 'partCarry') { trySnapOrDrop(); }
+  // 第四轮修正：partCarry 改为黏性——放开左键不再掉下零件，改为下一次左键点击时放置
 }
 
 window.addEventListener('pointermove', onPointerMove);
 window.addEventListener('pointerdown', onPointerDown);
 window.addEventListener('pointerup', onPointerUp);
 window.addEventListener('wheel', function (e) {
+  if (camExitAnim) return;   // 第四轮：相机回位动画中锁定缩放
   camDist = clamp(camDist + e.deltaY * 0.004, 5, 16);
   placeCamera();
 }, { passive: true });
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') {
     if (manualOpen) closeManual();
+    else if (detail.bar) closeDetailSoft();   // 第四轮：Esc 收精細模式
     else if (heldTool) returnToolHome();
-    else if (heldSand) returnSandHome();
+  }
+  // 第四轮修正b：精細模式鍵盤選工具 1＝銼刀（粗快醜）／2＝砂紙（細慢美觀）
+  else if (detail.bar && heldPart && !manualOpen) {
+    if (e.key === '1') startWork('file');
+    else if (e.key === '2') startWork('paper');
   }
 });
 window.addEventListener('resize', function () {
@@ -1596,18 +1794,47 @@ function animate() {
       toolGroup.rotation.z = 0.9 + 0.18 * Math.sin(timeAcc * 8); // 基礎角度：刀鋒朝左斜上方
     }
   }
-  if (heldSand) {
-    const p = rayOnPlane(toolPlane);
-    if (p) sandGroup.position.lerp(new THREE.Vector3(p.x, 0.5, p.z), 0.4);
-  }
 
   for (let i = 0; i < ghosts.length; i++) {
     ghosts[i].mesh.material.opacity = 0.22 + 0.14 * Math.sin(timeAcc * 6);
   }
 
   if (heldPart && carryLabel) {
+    // 修正c：名牌偏移隨放大比例同步抬高＋放大時加額外加距——不再壓住零件
+    const yScale = heldPart.mesh.scale.x / 0.7;
     carryLabel.position.set(heldPart.mesh.position.x,
-      heldPart.mesh.position.y + carryLabelYOff + 0.16, heldPart.mesh.position.z);
+      heldPart.mesh.position.y + carryLabelYOff * yScale + 0.16 + Math.max(0, yScale - 1) * 0.35,
+      heldPart.mesh.position.z);
+  }
+
+  // 第四轮：精細打磨模式視覺——手持放大/縮小、工具列跟隨、銼刀跟隨、相機聚焦
+  if (heldPart) {
+    const ts = detail.bar ? 0.7 * 1.9 : 0.7;
+    const cs = heldPart.mesh.scale.x;
+    if (Math.abs(cs - ts) > 0.002) heldPart.mesh.scale.setScalar(cs + (ts - cs) * Math.min(1, dt * 7));
+  }
+  if (detail.bar && heldPart) {
+    // 工具列固定於畫面上方中央（CSS），此處只更新狀態文字
+    const nb = heldPart.burrs.length, nt = (heldPart.tips || []).length;
+    const toolTxt = detail.tool === 'file' ? '銼刀：粗・快・會刮傷' : '砂紙：細・慢・美觀';
+    dtlStatusEl.textContent = detail.working
+      ? (detail.flipped ? '⚠ 無齒面—右鍵翻面' : toolTxt + '—移动工具來回磨') + '　毛邊 ' + nb + '・尖角 ' + nt + (heldPart.overFlagged ? '・⚠已刮傷' : '')
+      : '按 1＝銼刀（粗快）・按 2＝砂紙（細慢）';
+  }
+  if (detail.working && fileGroup && heldPart) {
+    // 第四轮修正：打磨时零件定住（左手拿住）、游標控制工具自由移动（右手磨）
+    // 工作面朝左上；摩擦时沿刃轴往复＝真实锉磨动作；相机不追逐零件
+    const p = rayOnPlane(carryPlane);
+    fileKick = Math.max(0, fileKick - dt * 3.5);
+    if (p) {
+      const stroke = Math.sin(timeAcc * 28) * 0.09 * fileKick;
+      const tx = p.x + 0.18 - 0.707 * stroke;
+      const tz = p.z + 0.18 - 0.707 * stroke;
+      fileGroup.position.lerp(new THREE.Vector3(tx, heldPart.mesh.position.y + 0.06, tz), 0.5);
+    }
+    fileGroup.rotation.set(-0.12, 2.36, 0.10);
+    const inner = fileGroup.userData.inner;
+    if (inner) inner.rotation.x += ((detail.flipped ? Math.PI : 0) - inner.rotation.x) * Math.min(1, dt * 10);
   }
 
   if (highlightIds.length) {
@@ -1615,7 +1842,7 @@ function animate() {
     for (let i = 0; i < highlightIds.length; i++) {
       const ps = partStates[highlightIds[i]];
       // 說明書 highlights work on both on-board and cut (loose) parts
-      if (ps && (ps.state === 'cut' || (ps.state === 'onBoard' && ps.board === activeBoard))) {
+      if (ps && ps !== heldPart && (ps.state === 'cut' || (ps.state === 'onBoard' && ps.board === activeBoard))) {
         ps.mesh.scale.setScalar(0.7 * (1 + 0.08 * Math.sin(t)));
       }
     }
@@ -1656,7 +1883,7 @@ function trayWorldPos() {
 window.dbg = {
   state: function () {
     return {
-      mode: mode, heldTool: heldTool, heldSand: heldSand,
+      mode: mode, heldTool: heldTool,
       heldPart: heldPart ? heldPart.id : null,
       cutsDone: cutsDone, assembledCount: assembledCount, nonHAsm: reqAsm(),
       activeBoard: activeBoard, boards: boards.length, totalParts: allParts.length,
@@ -1668,16 +1895,27 @@ window.dbg = {
       fps: lastFps,
       errors: window.__errors,
       parts: allParts.map(function (p) {
-        return { id: p.id, state: p.state, y: +p.mesh.position.y.toFixed(2), burrs: p.burrs.length, chip: !!p.hasChip };
+        return { id: p.id, state: p.state, y: +p.mesh.position.y.toFixed(2), burrs: p.burrs.length, tips: (p.tips || []).length, scratch: p.scratchCount || 0, chip: !!p.hasChip };
       }),
     };
+  },
+  detail: function () {
+    return { bar: detail.bar, working: detail.working, tool: detail.tool, flipped: detail.flipped, camDist: +camDist.toFixed(2), part: detail.part ? detail.part.id : null };
+  },
+  grabPart: function (id) {
+    const ps = partStates[id];
+    if (ps && (ps.state === 'cut' || ps.state === 'assembled')) {
+      if (ps.state === 'assembled') detachPart(ps);
+      startCarry(ps);
+      return true;
+    }
+    return false;
   },
   openLid: function () {
     tween(0.6, function (k) { lidPivot.rotation.x = -1.95 * k; });
   },
   takeTray: function () { takeTrayAnim(); },
   grabTool: function () { heldTool = true; toolEverHeld = true; mode = 'toolCarry'; refreshHUD(); },
-  grabSand: function () { heldSand = true; mode = 'sandCarry'; refreshHUD(); },
   switchBoard: function (i) { switchBoard(i); },
   cut: function (id) { cutPart(id, 'perfect'); },
   cutAll: function () { allParts.forEach(function (p) { if (p.state === 'onBoard') cutPart(p.id, 'perfect'); }); },
@@ -1688,7 +1926,6 @@ window.dbg = {
     if (name === 'lid') { v = new THREE.Vector3(); lid.getWorldPosition(v); }
     else if (name === 'tray') { v = new THREE.Vector3(); trayBase.getWorldPosition(v); }
     else if (name === 'tool') { v = new THREE.Vector3(); toolGroup.getWorldPosition(v); }
-    else if (name === 'sand') { v = new THREE.Vector3(); sandGroup.getWorldPosition(v); }
     else if (name === 'book') { v = new THREE.Vector3(); bookGroup.getWorldPosition(v); }
     else if (name === 'base') { v = new THREE.Vector3(); baseGroup.getWorldPosition(v); }
     else if (partStates[name]) { v = new THREE.Vector3(); partStates[name].mesh.getWorldPosition(v); }

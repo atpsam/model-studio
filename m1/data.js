@@ -6,75 +6,76 @@
 // ---------- 55 件零件定義（對照規格 §10.1）----------
 const PARTS_M1 = [
   // A 板：頭部（6 件）
-  { id:'A1', name:'頭部外壳',   board:'A', group:'head',  make:'head',    color:0xb9c6d4, size:[0.42,0.40,0.44], pos:[-0.95,0.04,-0.45], gate:[-1.45,0.03,-0.45] },
-  { id:'A2', name:'面部面具',   board:'A', group:'head',  make:'face',    color:0xf2f2f2, size:[0.30,0.16,0.10], pos:[-0.95,0.20,-0.21], gate:[-1.45,0.19,-0.21] },
-  { id:'A3', name:'火神砲左',   board:'A', group:'head',  make:'vulcan',  color:0x666a70, size:[0.08,0.08,0.16], pos:[-1.13,0.34,-0.21], gate:[-1.45,0.33,-0.21] },
-  { id:'A4', name:'火神砲右',   board:'A', group:'head',  make:'vulcan',  color:0x666a70, size:[0.08,0.08,0.16], pos:[-0.77,0.34,-0.21], gate:[-1.45,0.33,-0.21] },
-  { id:'A5', name:'V型天線',    board:'A', group:'head',  make:'antenna', color:0xf5d33c, size:[0.05,0.34,0.05], pos:[-1.07,0.54,-0.35], gate:[-1.45,0.53,-0.35] },
-  { id:'A6', name:'颈部关节',   board:'A', group:'head',  make:'neck',    color:0x93a3b3, size:[0.12,0.12,0.12], pos:[-0.95,0.04,0.05],  gate:[-1.45,0.03,0.05] },
-  
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'A1', name:'頭部外壳',      board:'A', group:'head',      make:'head',      color:0xb9c6d4, size:[0.42,0.4,0.44], pos:[-0.62,0.04,-0.45], gate:[-0.92,0.05,-0.45] },
+  { id:'A2', name:'面部面具',      board:'A', group:'head',      make:'face',      color:0xf2f2f2, size:[0.3,0.16,0.1], pos:[0,0.04,-0.45], gate:[-0.3,0.05,-0.45] },
+  { id:'A3', name:'火神砲左',      board:'A', group:'head',      make:'vulcan',    color:0x666a70, size:[0.08,0.08,0.16], pos:[0.62,0.04,-0.45], gate:[0.32,0.05,-0.45] },
+  { id:'A4', name:'火神砲右',      board:'A', group:'head',      make:'vulcan',    color:0x666a70, size:[0.08,0.08,0.16], pos:[0,0.04,0.45], gate:[-0.3,0.05,0.45] },
+  { id:'A5', name:'V型天線',      board:'A', group:'head',      make:'antenna',   color:0xf5d33c, size:[0.05,0.34,0.05], pos:[0.62,0.04,0.45], gate:[0.32,0.05,0.45] },
+  { id:'A6', name:'颈部关节',      board:'A', group:'head',      make:'neck',      color:0x93a3b3, size:[0.12,0.12,0.12], pos:[-0.62,0.04,0.45], gate:[-0.92,0.05,0.45] },
   // B 板：軀幹（11 件）
-  { id:'B1', name:'胸甲左',     board:'B', group:'torso', make:'chestL',  color:0x3f6fb5, size:[0.35,0.45,0.30], pos:[-0.60,0.04,-0.30], gate:[-1.10,0.03,-0.30] },
-  { id:'B2', name:'胸甲右',     board:'B', group:'torso', make:'chestR',  color:0x3f6fb5, size:[0.35,0.45,0.30], pos:[0.60,0.04,-0.30],  gate:[1.10,0.03,-0.30] },
-  { id:'B3', name:'驾驶舱块',   board:'B', group:'torso', make:'cockpit', color:0xf5d33c, size:[0.25,0.20,0.25], pos:[0.00,0.04,-0.30],  gate:[-1.10,0.03,-0.30] },
-  { id:'B4', name:'背包主体',   board:'B', group:'torso', make:'backpack',color:0xb9c6d4, size:[0.50,0.40,0.20], pos:[0.00,0.04,0.60],   gate:[1.10,0.03,0.60] },
-  { id:'B5', name:'推进喷口左', board:'B', group:'torso', make:'thruster',color:0x666a70, size:[0.10,0.15,0.10], pos:[-0.20,0.04,0.75],  gate:[1.10,0.03,0.75] },
-  { id:'B6', name:'推进喷口右', board:'B', group:'torso', make:'thruster',color:0x666a70, size:[0.10,0.15,0.10], pos:[0.20,0.04,0.75],   gate:[1.10,0.03,0.75] },
-  { id:'B7', name:'前裙甲',     board:'B', group:'torso', make:'skirtF',  color:0xb9c6d4, size:[0.40,0.25,0.08], pos:[0.00,0.04,-0.65],  gate:[-1.10,0.03,-0.65] },
-  { id:'B8', name:'侧裙甲左',   board:'B', group:'torso', make:'skirtL',  color:0xb9c6d4, size:[0.08,0.30,0.25], pos:[-0.55,0.04,-0.50], gate:[-1.10,0.03,-0.50] },
-  { id:'B9', name:'侧裙甲右',   board:'B', group:'torso', make:'skirtR',  color:0xb9c6d4, size:[0.08,0.30,0.25], pos:[0.55,0.04,-0.50],  gate:[1.10,0.03,-0.50] },
-  { id:'B10',name:'后裙甲上',   board:'B', group:'torso', make:'skirtB1', color:0xb9c6d4, size:[0.35,0.20,0.08], pos:[0.00,0.29,-0.73],  gate:[-1.10,0.28,-0.73] },
-  { id:'B11',name:'后裙甲下',   board:'B', group:'torso', make:'skirtB2', color:0xb9c6d4, size:[0.30,0.25,0.08], pos:[0.00,0.04,-0.73],  gate:[-1.10,0.03,-0.73] },
-  
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'B1', name:'胸甲左',        board:'B', group:'torso',     make:'chestL',    color:0x3f6fb5, size:[0.35,0.45,0.3], pos:[-0.93,0.04,-0.78], gate:[-1.23,0.05,-0.78] },
+  { id:'B2', name:'胸甲右',        board:'B', group:'torso',     make:'chestR',    color:0x3f6fb5, size:[0.35,0.45,0.3], pos:[-0.31,0.04,-0.78], gate:[-0.61,0.05,-0.78] },
+  { id:'B3', name:'驾驶舱块',      board:'B', group:'torso',     make:'cockpit',   color:0xf5d33c, size:[0.25,0.2,0.25], pos:[0.93,0.04,-0.78], gate:[0.63,0.05,-0.78] },
+  { id:'B4', name:'背包主体',      board:'B', group:'torso',     make:'backpack',  color:0xb9c6d4, size:[0.5,0.4,0.2], pos:[0.31,0.04,-0.78], gate:[0.01,0.05,-0.78] },
+  { id:'B5', name:'推进喷口左',    board:'B', group:'torso',     make:'thruster',  color:0x666a70, size:[0.1,0.15,0.1], pos:[0.31,0.04,0], gate:[0.01,0.05,0] },
+  { id:'B6', name:'推进喷口右',    board:'B', group:'torso',     make:'thruster',  color:0x666a70, size:[0.1,0.15,0.1], pos:[0.93,0.04,0], gate:[0.63,0.05,0] },
+  { id:'B7', name:'前裙甲',        board:'B', group:'torso',     make:'skirtF',    color:0xb9c6d4, size:[0.4,0.25,0.08], pos:[-0.93,0.04,0], gate:[-1.23,0.05,0] },
+  { id:'B8', name:'侧裙甲左',      board:'B', group:'torso',     make:'skirtL',    color:0xb9c6d4, size:[0.08,0.3,0.25], pos:[-0.31,0.04,0], gate:[-0.61,0.05,0] },
+  { id:'B9', name:'侧裙甲右',      board:'B', group:'torso',     make:'skirtR',    color:0xb9c6d4, size:[0.08,0.3,0.25], pos:[0.62,0.04,0.78], gate:[0.32,0.05,0.78] },
+  { id:'B10', name:'后裙甲上',      board:'B', group:'torso',     make:'skirtB1',   color:0xb9c6d4, size:[0.35,0.2,0.08], pos:[-0.62,0.04,0.78], gate:[-0.92,0.05,0.78] },
+  { id:'B11', name:'后裙甲下',      board:'B', group:'torso',     make:'skirtB2',   color:0xb9c6d4, size:[0.3,0.25,0.08], pos:[0,0.04,0.78], gate:[-0.3,0.05,0.78] },
   // C 板：左臂（7 件）
-  { id:'C1', name:'肩甲左',     board:'C', group:'armL',  make:'shoulder',color:0x3f6fb5, size:[0.66,0.16,0.50], pos:[-1.20,0.04,0.30],  gate:[-1.70,0.03,0.30] },
-  { id:'C2', name:'上臂左',     board:'C', group:'armL',  make:'upperarm',color:0xb9c6d4, size:[0.18,0.35,0.18], pos:[-1.20,0.20,0.30],  gate:[-1.70,0.19,0.30] },
-  { id:'C3', name:'肘关节左',   board:'C', group:'armL',  make:'elbow',   color:0x93a3b3, size:[0.14,0.14,0.14], pos:[-1.20,0.55,0.30],  gate:[-1.70,0.54,0.30] },
-  { id:'C4', name:'前臂左',     board:'C', group:'armL',  make:'forearm', color:0xb9c6d4, size:[0.16,0.40,0.16], pos:[-1.20,0.75,0.30],  gate:[-1.70,0.74,0.30] },
-  { id:'C5', name:'打开手左',   board:'C', group:'armL',  make:'handOpen',color:0xb9c6d4, size:[0.12,0.18,0.10], pos:[-1.20,1.15,0.30],  gate:[-1.70,1.14,0.30] },
-  { id:'C6', name:'握拳手左',   board:'C', group:'armL',  make:'handFist',color:0xb9c6d4, size:[0.14,0.14,0.12], pos:[-1.20,1.15,0.50],  gate:[-1.70,1.14,0.50] },
-  { id:'C7', name:'持枪手左',   board:'C', group:'armL',  make:'handGrip',color:0xb9c6d4, size:[0.12,0.16,0.14], pos:[-1.20,1.15,0.10],  gate:[-1.70,1.14,0.10] },
-  
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'C1', name:'肩甲左',        board:'C', group:'armL',      make:'shoulder',  color:0x3f6fb5, size:[0.66,0.16,0.5], pos:[-0.93,0.04,-0.45], gate:[-1.23,0.05,-0.45] },
+  { id:'C2', name:'上臂左',        board:'C', group:'armL',      make:'upperarm',  color:0xb9c6d4, size:[0.18,0.35,0.18], pos:[-0.31,0.04,-0.45], gate:[-0.61,0.05,-0.45] },
+  { id:'C3', name:'肘关节左',      board:'C', group:'armL',      make:'elbow',     color:0x93a3b3, size:[0.14,0.14,0.14], pos:[0.93,0.04,-0.45], gate:[0.63,0.05,-0.45] },
+  { id:'C4', name:'前臂左',        board:'C', group:'armL',      make:'forearm',   color:0xb9c6d4, size:[0.16,0.4,0.16], pos:[0.31,0.04,-0.45], gate:[0.01,0.05,-0.45] },
+  { id:'C5', name:'打开手左',      board:'C', group:'armL',      make:'handOpen',  color:0xb9c6d4, size:[0.12,0.18,0.1], pos:[0.62,0.04,0.45], gate:[0.32,0.05,0.45] },
+  { id:'C6', name:'握拳手左',      board:'C', group:'armL',      make:'handFist',  color:0xb9c6d4, size:[0.14,0.14,0.12], pos:[-0.62,0.04,0.45], gate:[-0.92,0.05,0.45] },
+  { id:'C7', name:'持枪手左',      board:'C', group:'armL',      make:'handGrip',  color:0xb9c6d4, size:[0.12,0.16,0.14], pos:[0,0.04,0.45], gate:[-0.3,0.05,0.45] },
   // D 板：右臂（7 件）
-  { id:'C8', name:'肩甲右',     board:'D', group:'armR',  make:'shoulder',color:0x3f6fb5, size:[0.66,0.16,0.50], pos:[1.20,0.04,0.30],   gate:[1.70,0.03,0.30] },
-  { id:'C9', name:'上臂右',     board:'D', group:'armR',  make:'upperarm',color:0xb9c6d4, size:[0.18,0.35,0.18], pos:[1.20,0.20,0.30],   gate:[1.70,0.19,0.30] },
-  { id:'C10',name:'肘关节右',   board:'D', group:'armR',  make:'elbow',   color:0x93a3b3, size:[0.14,0.14,0.14], pos:[1.20,0.55,0.30],   gate:[1.70,0.54,0.30] },
-  { id:'C11',name:'前臂右',     board:'D', group:'armR',  make:'forearm', color:0xb9c6d4, size:[0.16,0.40,0.16], pos:[1.20,0.75,0.30],   gate:[1.70,0.74,0.30] },
-  { id:'C12',name:'打开手右',   board:'D', group:'armR',  make:'handOpen',color:0xb9c6d4, size:[0.12,0.18,0.10], pos:[1.20,1.15,0.30],   gate:[1.70,1.14,0.30] },
-  { id:'C13',name:'握拳手右',   board:'D', group:'armR',  make:'handFist',color:0xb9c6d4, size:[0.14,0.14,0.12], pos:[1.20,1.15,0.50],   gate:[1.70,1.14,0.50] },
-  { id:'C14',name:'持枪手右',   board:'D', group:'armR',  make:'handGrip',color:0xb9c6d4, size:[0.12,0.16,0.14], pos:[1.20,1.15,0.10],   gate:[1.70,1.14,0.10] },
-  
-  // E 板：腿部（13 件）
-  { id:'D1', name:'大腿根关节', board:'E', group:'legL',  make:'hipJoint',color:0x93a3b3, size:[0.16,0.16,0.16], pos:[-0.35,0.04,-0.40], gate:[-0.85,0.03,-0.40] },
-  { id:'D2', name:'大腿左',     board:'E', group:'legL',  make:'thigh',   color:0xb9c6d4, size:[0.20,0.45,0.20], pos:[-0.35,0.20,-0.40], gate:[-0.85,0.19,-0.40] },
-  { id:'D3', name:'膝盖甲左',   board:'E', group:'legL',  make:'knee',    color:0x3f6fb5, size:[0.22,0.18,0.22], pos:[-0.35,0.65,-0.40], gate:[-0.85,0.64,-0.40] },
-  { id:'D4', name:'小腿甲左',   board:'E', group:'legL',  make:'shin',    color:0xb9c6d4, size:[0.22,0.50,0.22], pos:[-0.35,0.83,-0.40], gate:[-0.85,0.82,-0.40] },
-  { id:'D5', name:'脚踝左',     board:'E', group:'legL',  make:'ankle',   color:0x93a3b3, size:[0.14,0.12,0.14], pos:[-0.35,1.33,-0.40], gate:[-0.85,1.32,-0.40] },
-  { id:'D6', name:'脚掌左',     board:'E', group:'legL',  make:'foot',    color:0xb9c6d4, size:[0.18,0.10,0.30], pos:[-0.35,1.43,-0.35], gate:[-0.85,1.42,-0.35] },
-  { id:'D7', name:'小腿推进器左',board:'E',group:'legL',  make:'calfThruster',color:0x666a70, size:[0.08,0.20,0.08], pos:[-0.50,1.00,-0.30], gate:[-0.85,0.99,-0.30] },
-  
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'C8', name:'肩甲右',        board:'D', group:'armR',      make:'shoulder',  color:0x3f6fb5, size:[0.66,0.16,0.5], pos:[-0.93,0.04,-0.45], gate:[-1.23,0.05,-0.45] },
+  { id:'C9', name:'上臂右',        board:'D', group:'armR',      make:'upperarm',  color:0xb9c6d4, size:[0.18,0.35,0.18], pos:[-0.31,0.04,-0.45], gate:[-0.61,0.05,-0.45] },
+  { id:'C10', name:'肘关节右',      board:'D', group:'armR',      make:'elbow',     color:0x93a3b3, size:[0.14,0.14,0.14], pos:[0.93,0.04,-0.45], gate:[0.63,0.05,-0.45] },
+  { id:'C11', name:'前臂右',        board:'D', group:'armR',      make:'forearm',   color:0xb9c6d4, size:[0.16,0.4,0.16], pos:[0.31,0.04,-0.45], gate:[0.01,0.05,-0.45] },
+  { id:'C12', name:'打开手右',      board:'D', group:'armR',      make:'handOpen',  color:0xb9c6d4, size:[0.12,0.18,0.1], pos:[0.62,0.04,0.45], gate:[0.32,0.05,0.45] },
+  { id:'C13', name:'握拳手右',      board:'D', group:'armR',      make:'handFist',  color:0xb9c6d4, size:[0.14,0.14,0.12], pos:[-0.62,0.04,0.45], gate:[-0.92,0.05,0.45] },
+  { id:'C14', name:'持枪手右',      board:'D', group:'armR',      make:'handGrip',  color:0xb9c6d4, size:[0.12,0.16,0.14], pos:[0,0.04,0.45], gate:[-0.3,0.05,0.45] },
+  // E 板：腿部（7 件）
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'D1', name:'大腿根关节',    board:'E', group:'legL',      make:'hipJoint',  color:0x93a3b3, size:[0.16,0.16,0.16], pos:[0.93,0.04,-0.45], gate:[0.63,0.05,-0.45] },
+  { id:'D2', name:'大腿左',        board:'E', group:'legL',      make:'thigh',     color:0xb9c6d4, size:[0.2,0.45,0.2], pos:[0.31,0.04,-0.45], gate:[0.01,0.05,-0.45] },
+  { id:'D3', name:'膝盖甲左',      board:'E', group:'legL',      make:'knee',      color:0x3f6fb5, size:[0.22,0.18,0.22], pos:[-0.93,0.04,-0.45], gate:[-1.23,0.05,-0.45] },
+  { id:'D4', name:'小腿甲左',      board:'E', group:'legL',      make:'shin',      color:0xb9c6d4, size:[0.22,0.5,0.22], pos:[-0.31,0.04,-0.45], gate:[-0.61,0.05,-0.45] },
+  { id:'D5', name:'脚踝左',        board:'E', group:'legL',      make:'ankle',     color:0x93a3b3, size:[0.14,0.12,0.14], pos:[0,0.04,0.45], gate:[-0.3,0.05,0.45] },
+  { id:'D6', name:'脚掌左',        board:'E', group:'legL',      make:'foot',      color:0xb9c6d4, size:[0.18,0.1,0.3], pos:[-0.62,0.04,0.45], gate:[-0.92,0.05,0.45] },
+  { id:'D7', name:'小腿推进器左',  board:'E', group:'legL',      make:'calfThruster', color:0x666a70, size:[0.08,0.2,0.08], pos:[0.62,0.04,0.45], gate:[0.32,0.05,0.45] },
   // F 板：右腿（6 件，對稱）
-  { id:'D8', name:'大腿根关节', board:'F', group:'legR',  make:'hipJoint',color:0x93a3b3, size:[0.16,0.16,0.16], pos:[0.35,0.04,-0.40],  gate:[0.85,0.03,-0.40] },
-  { id:'D9', name:'大腿右',     board:'F', group:'legR',  make:'thigh',   color:0xb9c6d4, size:[0.20,0.45,0.20], pos:[0.35,0.20,-0.40],  gate:[0.85,0.19,-0.40] },
-  { id:'D10',name:'膝盖甲右',   board:'F', group:'legR',  make:'knee',    color:0x3f6fb5, size:[0.22,0.18,0.22], pos:[0.35,0.65,-0.40],  gate:[0.85,0.64,-0.40] },
-  { id:'D11',name:'小腿甲右',   board:'F', group:'legR',  make:'shin',    color:0xb9c6d4, size:[0.22,0.50,0.22], pos:[0.35,0.83,-0.40],  gate:[0.85,0.82,-0.40] },
-  { id:'D12',name:'脚踝右',     board:'F', group:'legR',  make:'ankle',   color:0x93a3b3, size:[0.14,0.12,0.14], pos:[0.35,1.33,-0.40],  gate:[0.85,1.32,-0.40] },
-  { id:'D13',name:'脚掌右',     board:'F', group:'legR',  make:'foot',    color:0xb9c6d4, size:[0.18,0.10,0.30], pos:[0.35,1.43,-0.35],  gate:[0.85,1.42,-0.35] },
-  
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'D8', name:'大腿根关节',    board:'F', group:'legR',      make:'hipJoint',  color:0x93a3b3, size:[0.16,0.16,0.16], pos:[0.93,0.04,-0.45], gate:[0.63,0.05,-0.45] },
+  { id:'D9', name:'大腿右',        board:'F', group:'legR',      make:'thigh',     color:0xb9c6d4, size:[0.2,0.45,0.2], pos:[0.31,0.04,-0.45], gate:[0.01,0.05,-0.45] },
+  { id:'D10', name:'膝盖甲右',      board:'F', group:'legR',      make:'knee',      color:0x3f6fb5, size:[0.22,0.18,0.22], pos:[-0.93,0.04,-0.45], gate:[-1.23,0.05,-0.45] },
+  { id:'D11', name:'小腿甲右',      board:'F', group:'legR',      make:'shin',      color:0xb9c6d4, size:[0.22,0.5,0.22], pos:[-0.31,0.04,-0.45], gate:[-0.61,0.05,-0.45] },
+  { id:'D12', name:'脚踝右',        board:'F', group:'legR',      make:'ankle',     color:0x93a3b3, size:[0.14,0.12,0.14], pos:[0.31,0.04,0.45], gate:[0.01,0.05,0.45] },
+  { id:'D13', name:'脚掌右',        board:'F', group:'legR',      make:'foot',      color:0xb9c6d4, size:[0.18,0.1,0.3], pos:[-0.31,0.04,0.45], gate:[-0.61,0.05,0.45] },
   // G 板：武器（6 件）
-  { id:'F1', name:'光束步枪',   board:'G', group:'weapon',make:'rifle',   color:0xb9c6d4, size:[1.00,0.14,0.16], pos:[0.90,0.04,-0.50],  gate:[1.45,0.03,-0.50] },
-  { id:'F2', name:'步枪瞄准镜', board:'G', group:'weapon',make:'scope',   color:0x666a70, size:[0.15,0.10,0.08], pos:[0.90,0.18,-0.42],  gate:[1.45,0.17,-0.42] },
-  { id:'F3', name:'光束军刀×1', board:'G', group:'weapon',make:'saber',   color:0x4af5d3, size:[0.08,0.60,0.08], pos:[-0.90,0.04,-0.50], gate:[-1.45,0.03,-0.50] },
-  { id:'F4', name:'光束军刀×2', board:'G', group:'weapon',make:'saber',   color:0x4af5d3, size:[0.08,0.60,0.08], pos:[-0.70,0.04,-0.50], gate:[-1.45,0.03,-0.50] },
-  { id:'G1', name:'盾牌',       board:'G', group:'weapon',make:'shield',  color:0xb9c6d4, size:[0.50,0.70,0.08], pos:[0.00,0.04,0.90],   gate:[1.10,0.03,0.90] },
-  { id:'G2', name:'盾牌绑定架', board:'G', group:'weapon',make:'shieldMount',color:0x93a3b3, size:[0.12,0.12,0.15], pos:[0.00,0.24,0.95], gate:[1.10,0.23,0.95] },
-  
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'F1', name:'光束步枪',      board:'G', group:'weapon',    make:'rifle',     color:0xb9c6d4, size:[1,0.14,0.16], pos:[-0.62,0.04,-0.45], gate:[-0.92,0.05,-0.45] },
+  { id:'F2', name:'步枪瞄准镜',    board:'G', group:'weapon',    make:'scope',     color:0x666a70, size:[0.15,0.1,0.08], pos:[0.62,0.04,-0.45], gate:[0.32,0.05,-0.45] },
+  { id:'F3', name:'光束军刀×1',  board:'G', group:'weapon',    make:'saber',     color:0x4af5d3, size:[0.08,0.6,0.08], pos:[0.31,0.04,0.45], gate:[0.01,0.05,0.45] },
+  { id:'F4', name:'光束军刀×2',  board:'G', group:'weapon',    make:'saber',     color:0x4af5d3, size:[0.08,0.6,0.08], pos:[0.93,0.04,0.45], gate:[0.63,0.05,0.45] },
+  { id:'G1', name:'盾牌',          board:'G', group:'weapon',    make:'shield',    color:0xb9c6d4, size:[0.5,0.7,0.08], pos:[-0.93,0.04,0.45], gate:[-1.23,0.05,0.45] },
+  { id:'G2', name:'盾牌绑定架',    board:'G', group:'weapon',    make:'shieldMount', color:0x93a3b3, size:[0.12,0.12,0.15], pos:[-0.31,0.04,0.45], gate:[-0.61,0.05,0.45] },
   // H 板：展示支架＋貼紙（5 件）
-  { id:'H1', name:'动作支架立杆',board:'H',group:'display',make:'stand',  color:0x93a3b3, size:[0.06,0.80,0.06], pos:[-1.30,0.04,0.80],  gate:[-1.75,0.03,0.80] },
-  { id:'H2', name:'动作支架关节臂',board:'H',group:'display',make:'standArm',color:0x93a3b3, size:[0.30,0.08,0.08], pos:[-1.15,0.44,0.80], gate:[-1.75,0.43,0.80] },
-  { id:'H3', name:'动作支架底座',board:'H',group:'display',make:'standBase',color:0x666a70, size:[0.40,0.06,0.40], pos:[-1.30,0.04,0.60], gate:[-1.75,0.03,0.60] },
-  { id:'H4', name:'马克贴紙紙', board:'H', group:'decal', make:'decal',   color:0xff6b6b, size:[0.30,0.01,0.20], pos:[1.30,0.04,0.80],   gate:[1.75,0.03,0.80] },
-  { id:'H5', name:'警示貼紙',   board:'H', group:'decal', make:'decal',   color:0xffd93d, size:[0.15,0.01,0.10], pos:[1.30,0.04,0.60],   gate:[1.75,0.03,0.60] },
+  // 排版：均匀网格＋全部平放(y=0.04)＋澆口同平面(向左 0.3、y=0.05)
+  { id:'H1', name:'动作支架立杆',  board:'H', group:'display',   make:'stand',     color:0x93a3b3, size:[0.06,0.8,0.06], pos:[0.62,0.04,-0.45], gate:[0.32,0.05,-0.45] },
+  { id:'H2', name:'动作支架关节臂',board:'H', group:'display',   make:'standArm',  color:0x93a3b3, size:[0.3,0.08,0.08], pos:[0,0.04,-0.45], gate:[-0.3,0.05,-0.45] },
+  { id:'H3', name:'动作支架底座',  board:'H', group:'display',   make:'standBase', color:0x666a70, size:[0.4,0.06,0.4], pos:[-0.62,0.04,-0.45], gate:[-0.92,0.05,-0.45] },
+  { id:'H4', name:'马克贴紙紙',    board:'H', group:'decal',     make:'decal',     color:0xff6b6b, size:[0.3,0.01,0.2], pos:[-0.31,0.04,0.45], gate:[-0.61,0.05,0.45] },
+  { id:'H5', name:'警示貼紙',      board:'H', group:'decal',     make:'decal',     color:0xffd93d, size:[0.15,0.01,0.1], pos:[0.31,0.04,0.45], gate:[0.01,0.05,0.45] },
 ];
 
 // ---------- 組裝接口定義（哪些零件可以裝到哪些零件上）----------

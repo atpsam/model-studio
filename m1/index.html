@@ -45,6 +45,18 @@
     background:#3a332a;border:1px solid rgba(255,255,255,.25);border-radius:10px;
     color:#ffd98a;padding:8px 16px;font-size:14px;font-family:inherit;}
   #manualBtn:hover{background:#4a423a;}
+  #detailBar{position:fixed;z-index:88;display:none;left:50%;transform:translateX(-50%);
+    top:12px;background:rgba(24,21,16,.92);
+    border:1px solid rgba(255,217,138,.45);border-radius:10px;color:#e8e0d0;
+    padding:8px 14px;font-size:12.5px;pointer-events:auto;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:center;}
+  #detailBar .dtl-title{color:#ffd98a;font-size:12px;margin-bottom:6px;}
+  #detailBar .dtl-row{display:flex;gap:6px;justify-content:center;}
+  .dtl-btn{flex:1;padding:5px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.25);
+    background:#3a332a;color:#f0e8d8;cursor:pointer;font-family:inherit;font-size:12.5px;}
+  .dtl-btn:hover{background:#4a423a;}
+  .dtl-btn.active{background:#5a4a2a;border-color:#ffd98a;color:#ffd98a;}
+  #detailBar .dtl-status{margin-top:6px;color:#9a917f;font-size:11.5px;}
   #manualOverlay{position:fixed;inset:0;z-index:150;display:none;
     background:rgba(10,8,6,.72);align-items:center;justify-content:center;}
   #manualOverlay .book{background:#f3e9d8;color:#3a3020;border-radius:12px;
@@ -79,6 +91,16 @@
 <div id="crosshair"></div>
 <div id="tooltip"></div>
 
+<div id="detailBar" class="dtl-ui">
+  <div class="dtl-title">精細處理 <span id="dtlId"></span></div>
+  <div class="dtl-row">
+    <button class="dtl-btn" id="dtlFile">1 銼刀·粗快</button>
+    <button class="dtl-btn" id="dtlPaper">2 砂紙·細慢</button>
+    <button class="dtl-btn" id="dtlClose">Esc 完成</button>
+  </div>
+  <div class="dtl-status" id="dtlStatus"></div>
+</div>
+
 <div id="hud" class="panel">
   <h1>模型組合工作室</h1>
   <div class="sub">M1 核心循環 — 55 件・自由組裝・說明書</div>
@@ -104,7 +126,7 @@
 </div>
 
 <div id="hint" class="panel">
-  左鍵按住＝抓取／搬運／組裝吸附　·　右鍵拖曳＝旋轉　·　刀鋒尖端对准澆口光點＝剪（越準越好）　·　砂紙摩擦磨掉毛邊　·　點組裝好的零件可拆解
+  點零件＝拿起放大　·　1＝銼刀（粗快・會刮傷）　2＝砂紙（細慢・美觀）　·　Esc＝完成／再點任意處＝放下吸附　·　右鍵拖曳＝旋轉　·　刀鋒對准澆口光點＝剪
 </div>
 
 <button id="manualBtn">📖 說明書</button>
