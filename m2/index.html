@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>模型組合工作室 — M1 核心循環</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1c1915;
+    font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;
+    -webkit-user-select:none;user-select:none;}
+  body{cursor:none;}
+  #app{position:fixed;inset:0;}
+  #cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;font-size:34px;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));transform:translate(-200px,-200px);
+    transition:font-size .08s ease;}
+  #cursor.cut-ready{font-size:44px;}
+  #crosshair{position:fixed;left:0;top:0;z-index:101;pointer-events:none;display:none;
+    width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.95);
+    box-shadow:0 0 5px rgba(0,0,0,.85), inset 0 0 3px rgba(0,0,0,.5);}
+  #crosshair.cut-ready{width:22px;height:22px;margin:-11px 0 0 -11px;border-color:#ffd54a;}
+  #tooltip{position:fixed;z-index:90;pointer-events:none;background:rgba(20,18,14,.88);
+    color:#f0e8d8;font-size:13px;padding:4px 10px;border-radius:6px;
+    border:1px solid rgba(255,255,255,.15);white-space:nowrap;display:none;}
+  .panel{position:fixed;z-index:80;background:rgba(24,21,16,.82);
+    border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#e8e0d0;
+    padding:10px 14px;font-size:13px;line-height:1.75;}
+  #hud{left:14px;top:14px;max-width:280px;}
+  #hud h1{font-size:15px;margin:0 0 4px;color:#ffd98a;}
+  #hud .sub{color:#9a917f;font-size:11.5px;margin-bottom:6px;}
+  #boards{left:14px;top:150px;width:150px;}
+  #boards h2{font-size:13px;margin:0 0 6px;color:#ffd98a;}
+  .btab{display:inline-block;width:58px;margin:2px;padding:3px 0;text-align:center;
+    border:1px solid rgba(255,255,255,.2);border-radius:6px;font-size:12px;
+    color:#cfc6b2;cursor:pointer;pointer-events:auto;}
+  .btab.active{background:#5a4a2a;border-color:#ffd98a;color:#ffd98a;}
+  .btab .cnt{font-size:10px;color:#9a917f;display:block;}
+  #checklist{right:14px;top:14px;width:235px;}
+  #checklist h2{font-size:13px;margin:0 0 4px;color:#ffd98a;}
+  #checklist ul{margin:0;padding:0;}
+  #checklist li{list-style:none;}
+  .todo{color:#9a917f;} .done{color:#8fd48a;}
+  #hint{left:50%;bottom:14px;transform:translateX(-50%);font-size:12.5px;color:#cfc6b2;
+    white-space:nowrap;}
+  #manualBtn{right:14px;bottom:14px;z-index:85;pointer-events:auto;cursor:pointer;
+    background:#3a332a;border:1px solid rgba(255,255,255,.25);border-radius:10px;
+    color:#ffd98a;padding:8px 16px;font-size:14px;font-family:inherit;}
+  #manualBtn:hover{background:#4a423a;}
+  #detailBar{position:fixed;z-index:88;display:none;left:50%;transform:translateX(-50%);
+    top:12px;background:rgba(24,21,16,.92);
+    border:1px solid rgba(255,217,138,.45);border-radius:10px;color:#e8e0d0;
+    padding:8px 14px;font-size:12.5px;pointer-events:auto;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:center;}
+  #detailBar .dtl-title{color:#ffd98a;font-size:12px;margin-bottom:6px;}
+  #detailBar .dtl-row{display:flex;gap:6px;justify-content:center;}
+  .dtl-btn{flex:1;padding:5px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.25);
+    background:#3a332a;color:#f0e8d8;cursor:pointer;font-family:inherit;font-size:12.5px;}
+  .dtl-btn:hover{background:#4a423a;}
+  .dtl-btn.active{background:#5a4a2a;border-color:#ffd98a;color:#ffd98a;}
+  #detailBar .dtl-status{margin-top:6px;color:#9a917f;font-size:11.5px;}
+  #detailBar .dtl-swatches{display:flex;gap:5px;justify-content:center;margin-bottom:7px;}
+  .dtl-swatch{width:20px;height:20px;border-radius:5px;cursor:pointer;border:2px solid rgba(255,255,255,.28);
+    box-shadow:inset 0 0 4px rgba(0,0,0,.25);}
+  .dtl-swatch:hover{transform:scale(1.12);}
+  .dtl-swatch.active{border-color:#ffd98a;transform:scale(1.18);}
+  #manualOverlay{position:fixed;inset:0;z-index:150;display:none;
+    background:rgba(10,8,6,.72);align-items:center;justify-content:center;}
+  #manualOverlay .book{background:#f3e9d8;color:#3a3020;border-radius:12px;
+    width:min(680px,92vw);max-height:84vh;overflow:auto;padding:22px 30px;
+    box-shadow:0 12px 40px rgba(0,0,0,.6);}
+  #manualOverlay h2{margin:0 0 2px;color:#8a2f2f;font-size:20px;}
+  #manualOverlay .note{font-size:12px;color:#8a7a5a;margin-bottom:12px;}
+  .mstep{display:flex;gap:10px;align-items:baseline;padding:7px 8px;border-radius:8px;
+    cursor:pointer;pointer-events:auto;}
+  .mstep:hover{background:#e8dcc0;}
+  .mstep.hl{background:#ffe9b8;outline:2px solid #d9a520;}
+  .mstep .num{font-weight:bold;color:#8a2f2f;min-width:26px;}
+  .mstep .ttl{font-weight:bold;min-width:88px;}
+  .mstep .dsc{font-size:12.5px;color:#6a5a3a;flex:1;}
+  .mstep .pts{font-size:11px;color:#9a8a6a;}
+  #manualClose{margin-top:14px;padding:6px 20px;border-radius:8px;border:1px solid #8a7a5a;
+    background:#e8dcc0;color:#3a3020;cursor:pointer;pointer-events:auto;font-family:inherit;}
+  #overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;
+    justify-content:center;background:rgba(10,8,6,.55);}
+  #overlay .card{background:#26211a;border:1px solid rgba(255,255,255,.15);
+    border-radius:14px;padding:30px 46px;text-align:center;color:#f0e8d8;}
+  #overlay h2{color:#ffd98a;margin:0 0 10px;font-size:22px;}
+  #overlay button{margin-top:14px;padding:8px 22px;font-size:14px;border-radius:8px;
+    border:1px solid rgba(255,255,255,.25);background:#3a332a;color:#f0e8d8;cursor:pointer;
+    font-family:inherit;pointer-events:auto;}
+  #overlay button:hover{background:#4a423a;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="cursor">✋</div>
+<div id="crosshair"></div>
+<div id="tooltip"></div>
+
+<div id="detailBar" class="dtl-ui">
+  <div class="dtl-title">精細處理 <span id="dtlId"></span></div>
+  <div class="dtl-row">
+    <button class="dtl-btn" id="dtlFile">1 銼刀·粗快</button>
+    <button class="dtl-btn" id="dtlPaper">2 砂紙·細慢</button>
+    <button class="dtl-btn" id="dtlPaint">3 筆塗</button>
+    <button class="dtl-btn" id="dtlAir">4 噴筆</button>
+    <button class="dtl-btn" id="dtlTape">5 遮蔽</button>
+    <button class="dtl-btn" id="dtlRag">6 布巾</button>
+    <button class="dtl-btn" id="dtlClose">Esc 完成</button>
+  </div>
+  <div class="dtl-swatches" id="dtlSwatches">
+    <div class="dtl-swatch" data-color="#f2efe9" style="background:#f2efe9" title="鋼普拉白"></div>
+    <div class="dtl-swatch" data-color="#cfd4da" style="background:#cfd4da" title="淺灰"></div>
+    <div class="dtl-swatch" data-color="#3a5ba0" style="background:#3a5ba0" title="藍"></div>
+    <div class="dtl-swatch" data-color="#1f3d7a" style="background:#1f3d7a" title="深藍"></div>
+    <div class="dtl-swatch" data-color="#c62828" style="background:#c62828" title="紅"></div>
+    <div class="dtl-swatch" data-color="#f9a825" style="background:#f9a825" title="黃"></div>
+    <div class="dtl-swatch" data-color="#2e7d32" style="background:#2e7d32" title="綠"></div>
+    <div class="dtl-swatch" data-color="#23262b" style="background:#23262b" title="黑"></div>
+  </div>
+  <div class="dtl-status" id="dtlStatus"></div>
+</div>
+
+<div id="hud" class="panel">
+  <h1>模型組合工作室</h1>
+  <div class="sub">M2 著色 — 筆塗・噴筆・遮蔽・桌面污染</div>
+  <div id="hudHeld">手持：—</div>
+  <div id="hudCut">已剪下：0 / 55</div>
+  <div id="hudAsm">已組裝：0 / 46（必要件）</div>
+  <div id="hudPaint">已塗裝：0 / 46（必要件）</div>
+</div>
+
+<div id="boards" class="panel">
+  <h2>流道板（点击换板）</h2>
+  <div id="boardTabs"></div>
+</div>
+
+<div id="checklist" class="panel">
+  <h2>M2 驗證清單</h2>
+  <ul>
+    <li id="chkLid"  class="todo">☐ 掀開盒蓋</li>
+    <li id="chkTray" class="todo">☐ 取出流道板托盘</li>
+    <li id="chkCut"  class="todo">☐ 剪下零件（0/55）</li>
+    <li id="chkSand" class="todo">☐ 打磨修毛邊</li>
+    <li id="chkAsm"  class="todo">☐ 組裝必要件（0/46）</li>
+    <li id="chkPaint" class="todo">☐ 塗裝必要件（0/46）</li>
+  </ul>
+</div>
+
+<div id="hint" class="panel">
+  點零件＝拿起放大　·　1＝銼刀　2＝砂紙　3＝筆塗　4＝噴筆（右鍵按住噴霧）　5＝遮蔽　6＝布巾（擦拭）　·　Esc＝完成／再點任意處＝放下吸附
+</div>
+
+<button id="manualBtn">📖 說明書</button>
+
+<div id="manualOverlay"><div class="book">
+  <h2>入門級鋼彈 組裝說明書</h2>
+  <div class="note">⚠ 順序僅供參考，歡迎自由發揮 — 任何已剪下的零件只要接口符合就能裝</div>
+  <div id="manualSteps"></div>
+  <button id="manualClose">閤上說明書</button>
+</div></div>
+
+<div id="overlay"><div class="card">
+  <h2 id="ovTitle">🎉 M1 完成</h2>
+  <p id="ovText"></p>
+  <button onclick="location.reload()">重新來過</button>
+</div></div>
+
+<script src="three.min.js"></script>
+<script src="data.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
