@@ -376,7 +376,7 @@ function sndPage() {  // 說明書翻頁
 
 // ---------- M2 著色系統：每零件 6 面 CanvasTexture 漆層＋桌面污漬層 ----------
 let paintColor = '#3a5ba0';   // 'base'＝原廠色（漆層塗回純白＝還原塑膠色）
-let paintGate = false;         // M2第二轮：按住空白鍵才会上漆/擦拭（滑鼠掃過不畫）
+let paintBtnHeld = false;      // M2第三轮：筆塗/布巾比照噴筆——按住右鍵才畫（滑鼠掃過不畫）
 let spraying = false, sprayTickT = 0;
 function paintHex() { return paintColor === 'base' ? '#ffffff' : paintColor; }
 let hissSrc = null, hissGain = null;
@@ -482,7 +482,7 @@ function paintRayHitOn(ps, cx, cy) {
 // 筆塗/布巾：游標移動即刷（同打磨手感）——快筆淡、慢筆濃
 function tryDetailPaint(cx, cy) {
   if (!detail.working || !heldPart) return;
-  if (!paintGate) return;   // M2第二轮：按住空白鍵才畫（放開＝只是移動，不上色）
+  if (!paintBtnHeld) return;   // M2第三轮：按住右鍵才畫（放開＝只是移動，不上色）
   const erase = detail.tool === 'rag';
   if (detail.tool !== 'brush' && !erase) return;
   const ox = lastPaintX, oy = lastPaintY;
@@ -1636,9 +1636,9 @@ const dtlCloseBtn = document.getElementById('dtlClose');
 const TOOL_HINTS = {
   file: '銼刀：粗・快・磨過頭會刮傷——零件已定住，移动工具來回磨',
   paper: '砂紙：細・慢・美觀不刮傷——零件已定住，移动工具來回磨',
-  brush: '筆塗：按住空白鍵＋游標在零件表面移動＝上漆（放開不畫；慢筆濃快筆淡）',
+  brush: '筆塗：按住右鍵＋游標在零件表面移動＝上漆（放開即停；慢筆濃快筆淡）',
   air: '噴筆：按住右鍵噴霧——噴霧無視範圍，會噴到相鄰零件與桌面！',
-  rag: '布巾：按住空白鍵＋拖過零件面＝擦漆；拖過桌面＝擦污漬',
+  rag: '布巾：按住右鍵＋拖過零件面＝擦漆；拖過桌面＝擦污漬',
   tape: ''
 };
 
@@ -2070,6 +2070,11 @@ function onPointerDown(e) {
       if (!spraying) { spraying = true; sprayTickT = 0; startHiss(); }
       return;
     }
+    // M2第三轮：筆塗/布巾比照噴筆——按住右鍵＝開始上漆/擦拭，放開即停（不觸發翻面/歸位/旋轉）
+    if (detail.working && (detail.tool === 'brush' || detail.tool === 'rag')) {
+      paintBtnHeld = true;
+      return;
+    }
     // 第四轮：右鍵＝工作狀態翻面銼刀／手持工具自動飛回原位（不用再瞄小熱區）
     if (detail.working && detail.tool === 'paper') { showTooltip('砂紙兩面都能磨，不用翻面'); return; }
     if (detail.working && detail.tool === 'file') {
@@ -2170,10 +2175,6 @@ window.addEventListener('wheel', function (e) {
   placeCamera();
 }, { passive: true });
 window.addEventListener('keydown', function (e) {
-  if (e.code === 'Space') {          // M2第二轮：空白鍵＝筆塗/布巾門閂（按住才畫）
-    if (detail.bar && !manualOpen) { paintGate = true; e.preventDefault(); }
-    return;
-  }
   if (e.key === 'Escape') {
     if (manualOpen) closeManual();
     else if (detail.bar) closeDetailSoft();   // 第四轮：Esc 收精細模式
@@ -2190,7 +2191,8 @@ window.addEventListener('keydown', function (e) {
     else if (e.key === '6') startWork('rag');
   }
 });
-window.addEventListener('keyup', function (e) { if (e.code === 'Space') paintGate = false; });
+window.addEventListener('mouseup', function (e) { if (e.button === 2) paintBtnHeld = false; });
+window.addEventListener('blur', function () { paintBtnHeld = false; });
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -2252,7 +2254,7 @@ function animate() {
   if (detail.bar && heldPart) {
     // 工具列固定於畫面上方中央（CSS），此處只更新狀態文字
     const nb = heldPart.burrs.length, nt = (heldPart.tips || []).length;
-    const toolTxt = TOOL_HINTS[detail.tool] ? ({ file: '銼刀：粗・快・會刮傷', paper: '砂紙：細・慢・美觀', brush: '筆塗：␣按住＋移動上漆', air: '噴筆：按住右鍵噴霧', rag: '布巾：␣按住拖過擦除' })[detail.tool] : '';
+    const toolTxt = TOOL_HINTS[detail.tool] ? ({ file: '銼刀：粗・快・會刮傷', paper: '砂紙：細・慢・美觀', brush: '筆塗：按住右鍵＋移動上漆', air: '噴筆：按住右鍵噴霧', rag: '布巾：按住右鍵拖過擦除' })[detail.tool] : '';
     dtlStatusEl.textContent = detail.working
       ? (detail.flipped ? '⚠ 無齒面—右鍵翻面' : toolTxt + '　毛邊 ' + nb + '・尖角 ' + nt + (heldPart.overFlagged ? '・⚠已刮傷' : ''))
         + (heldPart.masked ? '・已遮蔽🛡' : '')
@@ -2338,7 +2340,7 @@ window.dbg = {
       paintedCount: reqPaint(),
       paintColor: paintColor,
       spraying: spraying,
-      paintGate: paintGate,
+      paintBtnHeld: paintBtnHeld,
       fps: lastFps,
       errors: window.__errors,
       parts: allParts.map(function (p) {
@@ -2357,7 +2359,7 @@ window.dbg = {
       const d = ps.paint.ctxs[i].getImageData(0, 0, 128, 128).data;
       for (let k = 0; k < d.length; k += 4) if (d[k] < 250 || d[k + 1] < 250 || d[k + 2] < 250) nz++;
     }
-    return { nonzero: nz, color: paintColor, gate: paintGate, masked: !!ps.masked };
+    return { nonzero: nz, color: paintColor, gate: paintBtnHeld, masked: !!ps.masked };
   },
   grabPart: function (id) {
     const ps = partStates[id];
