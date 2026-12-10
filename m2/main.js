@@ -375,8 +375,10 @@ function sndPage() {  // 說明書翻頁
 }
 
 // ---------- M2 著色系統：每零件 6 面 CanvasTexture 漆層＋桌面污漬層 ----------
-let paintColor = '#3a5ba0';
+let paintColor = '#3a5ba0';   // 'base'＝原廠色（漆層塗回純白＝還原塑膠色）
+let paintGate = false;         // M2第二轮：按住空白鍵才会上漆/擦拭（滑鼠掃過不畫）
 let spraying = false, sprayTickT = 0;
+function paintHex() { return paintColor === 'base' ? '#ffffff' : paintColor; }
 let hissSrc = null, hissGain = null;
 let lastDabT = 0, lastPaintTipT = 0;
 let lastPaintX = -999, lastPaintY = -999;
@@ -480,6 +482,7 @@ function paintRayHitOn(ps, cx, cy) {
 // 筆塗/布巾：游標移動即刷（同打磨手感）——快筆淡、慢筆濃
 function tryDetailPaint(cx, cy) {
   if (!detail.working || !heldPart) return;
+  if (!paintGate) return;   // M2第二轮：按住空白鍵才畫（放開＝只是移動，不上色）
   const erase = detail.tool === 'rag';
   if (detail.tool !== 'brush' && !erase) return;
   const ox = lastPaintX, oy = lastPaintY;
@@ -501,11 +504,11 @@ function tryDetailPaint(cx, cy) {
     hitAny = true;
     const speedA = clamp(0.5 - dist * 0.012, 0.15, 0.5);        // 快筆淡
     const r = erase ? 18 : clamp(14 - dist * 0.12, 6, 14);      // 慢筆濃
-    stampFaceAt(heldPart, h, r, erase ? 0.85 : speedA, paintColor, erase);
+    stampFaceAt(heldPart, h, r, erase ? 0.85 : speedA, paintHex(), erase);
   }
   if (!hitAny && performance.now() - lastPaintTipT > 2500) {
     lastPaintTipT = performance.now();
-    showTooltip('對準零件主體刷（細長配件如槍管在 v1 不在塗裝範圍）');
+    showTooltip('按住空白鍵不放＋在零件表面移動＝上漆（放開不畫）');
   }
   if (hitAny) sndDab();
 }
@@ -1633,9 +1636,9 @@ const dtlCloseBtn = document.getElementById('dtlClose');
 const TOOL_HINTS = {
   file: '銼刀：粗・快・磨過頭會刮傷——零件已定住，移动工具來回磨',
   paper: '砂紙：細・慢・美觀不刮傷——零件已定住，移动工具來回磨',
-  brush: '筆塗：游標在零件表面往復移動即上漆（慢筆濃・快筆淡）',
+  brush: '筆塗：按住空白鍵＋游標在零件表面移動＝上漆（放開不畫；慢筆濃快筆淡）',
   air: '噴筆：按住右鍵噴霧——噴霧無視範圍，會噴到相鄰零件與桌面！',
-  rag: '布巾：拖過零件或桌面污漬即可擦除',
+  rag: '布巾：按住空白鍵＋拖過零件面＝擦漆；拖過桌面＝擦污漬',
   tape: ''
 };
 
@@ -1755,7 +1758,7 @@ function updateAirCone() {
   ensureAirCone();
   if (!fileGroup) return;
   airCone.visible = true;
-  airCone.material.color.set(paintColor);
+  airCone.material.color.set(paintHex() === '#ffffff' ? '#cccccc' : paintColor);
   airCone.material.opacity = 0.12 + 0.05 * Math.sin(timeAcc * 40);
   const nozzle = fileGroup.position.clone(); nozzle.y += 0.02;
   const hit = pickAt(lastMouse.x, lastMouse.y);
@@ -1781,13 +1784,13 @@ function doSprayTick() {
     initPaint(ps);
     if (!ps.paint) return;
     const h = paintRayHitOn(ps, lastMouse.x, lastMouse.y);
-    if (h) stampFaceAt(ps, h, 24, 0.055, paintColor, false);
+    if (h) stampFaceAt(ps, h, 24, 0.055, paintHex(), false);
   } else {
     let px, pz;
     if (hit && hit.point) { px = hit.point.x; pz = hit.point.z; }
     else { const p = rayOnPlane(deskPlane); if (!p) return; px = p.x; pz = p.z; }
     if (Math.abs(px) > STAIN_XW / 2 || Math.abs(pz) > STAIN_ZD / 2) return;
-    stainAtWorld(px, pz, paintColor, 15, 0.09, false);
+    stainAtWorld(px, pz, paintHex(), 15, 0.09, false);
   }
 }
 function openDetailUI(ps) {
@@ -1914,17 +1917,61 @@ dtlAirBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startW
 dtlTapeBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('tape'); });
 dtlRagBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('rag'); });
 dtlCloseBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeDetailSoft(); });
-// M2：色票選擇（自命名色號，不用廠牌商標——規格 §8.5）
-Array.prototype.forEach.call(document.querySelectorAll('#dtlSwatches .dtl-swatch'), function (el) {
-  el.addEventListener('click', function (ev) {
-    ev.stopPropagation();
-    paintColor = el.dataset.color;
-    Array.prototype.forEach.call(document.querySelectorAll('#dtlSwatches .dtl-swatch'),
-      function (x) { x.classList.remove('active'); });
-    el.classList.add('active');
-    if (airCone) airCone.material.color.set(paintColor);
-    showTooltip('選色：' + el.title);
-  });
+// M2第二轮：24 色＋原廠色＋混色调色盘（自命名色號不用商標——規格 §8.5）
+const PALETTE = [
+  ['base', '原廠色（塗回塑膠底色）'],
+  ['#f2efe9', '鋼普拉白'], ['#efe3c8', '米白'], ['#f2b8c6', '粉'], ['#e8a3a3', '膚色'],
+  ['#cfd4da', '淺灰'], ['#8a8f98', '中灰'], ['#4a4e57', '深灰'], ['#c0c6cf', '金屬銀'],
+  ['#23262b', '黑'], ['#7a4a2a', '棕'], ['#8a5a2b', '褐'],
+  ['#c62828', '紅'], ['#8e1c1c', '暗紅'], ['#e57326', '橙'], ['#f26d21', '橘橙'],
+  ['#f9a825', '黃'], ['#ffd95b', '金黃'],
+  ['#2e7d32', '草綠'], ['#5b7747', '軍綠'], ['#39a1a5', '青綠'],
+  ['#4a90d9', '天藍'], ['#3a5ba0', '藍'], ['#1f3d7a', '深藍'], ['#7b4fa1', '紫'],
+];
+function setPaintColor(c, tip) {
+  paintColor = c;
+  Array.prototype.forEach.call(document.querySelectorAll('#dtlSwatches .dtl-swatch'),
+    function (x) { x.classList.toggle('active', x.dataset.color === c); });
+  if (airCone) airCone.material.color.set(paintHex() === '#ffffff' ? '#cccccc' : paintColor);
+  if (tip) showTooltip(tip);
+}
+(function buildSwatches() {
+  const box = document.getElementById('dtlSwatches');
+  function mk(color, title, extraCls) {
+    const d = document.createElement('div');
+    d.className = 'dtl-swatch' + (extraCls ? ' ' + extraCls : '');
+    d.dataset.color = color;
+    if (color !== 'base') d.style.background = color;
+    d.title = title;
+    d.addEventListener('click', function (ev) { ev.stopPropagation(); setPaintColor(color, '選色：' + title); });
+    box.appendChild(d);
+    return d;
+  }
+  PALETTE.forEach(function (q) { mk(q[0], q[1], q[0] === 'base' ? 'base' : ''); });
+  mk('#888888', '我的混色（用下方調色盤調出）', 'custom');
+  setPaintColor('#3a5ba0');
+})();
+// 調色盤：色A ＋ 比例滑桿 ＋ 色B → 預覽；「混色→漆色」放進自訂色票
+const mixAEl = document.getElementById('mixA'), mixBEl = document.getElementById('mixB'),
+      mixWEl = document.getElementById('mixW'), mixOutEl = document.getElementById('mixOut');
+function mixPreview() {
+  const a = mixAEl.value, b = mixBEl.value, w = (+mixWEl.value) / 100;
+  const pa = [1, 3, 5].map(function (i) { return parseInt(a.substr(i, 2), 16); });
+  const pb = [1, 3, 5].map(function (i) { return parseInt(b.substr(i, 2), 16); });
+  const hex = '#' + pa.map(function (v, i) {
+    return Math.round(v * (1 - w) + pb[i] * w).toString(16).padStart(2, '0');
+  }).join('');
+  mixOutEl.style.background = hex;
+  return hex;
+}
+[mixAEl, mixBEl, mixWEl].forEach(function (el) { el.addEventListener('input', mixPreview); });
+mixPreview();
+document.getElementById('mixApply').addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  const hex = mixPreview();
+  const cs = document.querySelector('#dtlSwatches .dtl-swatch.custom');
+  cs.dataset.color = hex; cs.style.background = hex;
+  setPaintColor(hex, '我的混色：' + hex);
 });
 
 // ---------- 输入事件 ----------
@@ -1971,8 +2018,10 @@ function onPointerMove(e) {
   }
   if (mode === 'partCarry' && heldPart && !detail.working) {
     // 第四轮修正：打磨工作中（銼刀或砂紙）零件定住（游標改控制工具），其餘時候零件跟游標
+    // M2第二轮：游標進入上方工具列/色票區＝零件凍結在原地——不再追著滑鼠跑遮住色票
+    const nearBar = lastMouse.y < 150 && Math.abs(lastMouse.x - window.innerWidth / 2) < 320;
     const p = rayOnPlane(carryPlane);
-    if (p) {
+    if (p && !nearBar) {
       heldPart.mesh.position.set(clamp(p.x, -7.5, 7.5), 0.9, clamp(p.z, -4.5, 5));
     }
     // 携带 tooltip：编号＋名称＋自由顺序提示（此分支提前 return，须在此更新）
@@ -2121,6 +2170,10 @@ window.addEventListener('wheel', function (e) {
   placeCamera();
 }, { passive: true });
 window.addEventListener('keydown', function (e) {
+  if (e.code === 'Space') {          // M2第二轮：空白鍵＝筆塗/布巾門閂（按住才畫）
+    if (detail.bar && !manualOpen) { paintGate = true; e.preventDefault(); }
+    return;
+  }
   if (e.key === 'Escape') {
     if (manualOpen) closeManual();
     else if (detail.bar) closeDetailSoft();   // 第四轮：Esc 收精細模式
@@ -2137,6 +2190,7 @@ window.addEventListener('keydown', function (e) {
     else if (e.key === '6') startWork('rag');
   }
 });
+window.addEventListener('keyup', function (e) { if (e.code === 'Space') paintGate = false; });
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -2198,7 +2252,7 @@ function animate() {
   if (detail.bar && heldPart) {
     // 工具列固定於畫面上方中央（CSS），此處只更新狀態文字
     const nb = heldPart.burrs.length, nt = (heldPart.tips || []).length;
-    const toolTxt = TOOL_HINTS[detail.tool] ? ({ file: '銼刀：粗・快・會刮傷', paper: '砂紙：細・慢・美觀', brush: '筆塗：移動游標上漆', air: '噴筆：按住右鍵噴霧', rag: '布巾：拖過即擦' })[detail.tool] : '';
+    const toolTxt = TOOL_HINTS[detail.tool] ? ({ file: '銼刀：粗・快・會刮傷', paper: '砂紙：細・慢・美觀', brush: '筆塗：␣按住＋移動上漆', air: '噴筆：按住右鍵噴霧', rag: '布巾：␣按住拖過擦除' })[detail.tool] : '';
     dtlStatusEl.textContent = detail.working
       ? (detail.flipped ? '⚠ 無齒面—右鍵翻面' : toolTxt + '　毛邊 ' + nb + '・尖角 ' + nt + (heldPart.overFlagged ? '・⚠已刮傷' : ''))
         + (heldPart.masked ? '・已遮蔽🛡' : '')
@@ -2284,6 +2338,7 @@ window.dbg = {
       paintedCount: reqPaint(),
       paintColor: paintColor,
       spraying: spraying,
+      paintGate: paintGate,
       fps: lastFps,
       errors: window.__errors,
       parts: allParts.map(function (p) {
@@ -2293,6 +2348,16 @@ window.dbg = {
   },
   detail: function () {
     return { bar: detail.bar, working: detail.working, tool: detail.tool, flipped: detail.flipped, camDist: +camDist.toFixed(2), part: detail.part ? detail.part.id : null };
+  },
+  paintPixels: function (id) {
+    const ps = partStates[id];
+    if (!ps || !ps.paint) return null;
+    let nz = 0;
+    for (let i = 0; i < 6; i++) {
+      const d = ps.paint.ctxs[i].getImageData(0, 0, 128, 128).data;
+      for (let k = 0; k < d.length; k += 4) if (d[k] < 250 || d[k + 1] < 250 || d[k + 2] < 250) nz++;
+    }
+    return { nonzero: nz, color: paintColor, gate: paintGate, masked: !!ps.masked };
   },
   grabPart: function (id) {
     const ps = partStates[id];

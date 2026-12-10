@@ -62,6 +62,15 @@
     box-shadow:inset 0 0 4px rgba(0,0,0,.25);}
   .dtl-swatch:hover{transform:scale(1.12);}
   .dtl-swatch.active{border-color:#ffd98a;transform:scale(1.18);}
+  .dtl-swatch.base{background:repeating-conic-gradient(#e8e2d2 0% 25%, #b9b0a0 0% 50%);
+    background-size:8px 8px;font-size:0;}
+  .dtl-mix{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px 0 2px;}
+  .dtl-mix input[type=color]{width:30px;height:22px;padding:0;border:1px solid rgba(255,255,255,.3);
+    border-radius:5px;background:none;cursor:pointer;}
+  .dtl-mix input[type=range]{width:84px;cursor:pointer;}
+  .dtl-mix #mixOut{width:22px;height:22px;border-radius:5px;border:2px solid rgba(255,255,255,.35);
+    background:#888;}
+  .dtl-mix .dtl-btn{flex:none;padding:4px 8px;font-size:11.5px;}
   #manualOverlay{position:fixed;inset:0;z-index:150;display:none;
     background:rgba(10,8,6,.72);align-items:center;justify-content:center;}
   #manualOverlay .book{background:#f3e9d8;color:#3a3020;border-radius:12px;
@@ -107,15 +116,13 @@
     <button class="dtl-btn" id="dtlRag">6 布巾</button>
     <button class="dtl-btn" id="dtlClose">Esc 完成</button>
   </div>
-  <div class="dtl-swatches" id="dtlSwatches">
-    <div class="dtl-swatch" data-color="#f2efe9" style="background:#f2efe9" title="鋼普拉白"></div>
-    <div class="dtl-swatch" data-color="#cfd4da" style="background:#cfd4da" title="淺灰"></div>
-    <div class="dtl-swatch" data-color="#3a5ba0" style="background:#3a5ba0" title="藍"></div>
-    <div class="dtl-swatch" data-color="#1f3d7a" style="background:#1f3d7a" title="深藍"></div>
-    <div class="dtl-swatch" data-color="#c62828" style="background:#c62828" title="紅"></div>
-    <div class="dtl-swatch" data-color="#f9a825" style="background:#f9a825" title="黃"></div>
-    <div class="dtl-swatch" data-color="#2e7d32" style="background:#2e7d32" title="綠"></div>
-    <div class="dtl-swatch" data-color="#23262b" style="background:#23262b" title="黑"></div>
+  <div class="dtl-swatches" id="dtlSwatches"></div>
+  <div class="dtl-mix">
+    <input type="color" id="mixA" value="#3a5ba0" title="色 A">
+    <input type="range" id="mixW" min="0" max="100" value="50" title="A/B 比例">
+    <input type="color" id="mixB" value="#c62828" title="色 B">
+    <span id="mixOut" title="調出色"></span>
+    <button class="dtl-btn" id="mixApply">🎨 混色→漆色</button>
   </div>
   <div class="dtl-status" id="dtlStatus"></div>
 </div>
@@ -147,7 +154,7 @@
 </div>
 
 <div id="hint" class="panel">
-  點零件＝拿起放大　·　1＝銼刀　2＝砂紙　3＝筆塗　4＝噴筆（右鍵按住噴霧）　5＝遮蔽　6＝布巾（擦拭）　·　Esc＝完成／再點任意處＝放下吸附
+  點零件＝拿起放大　·　1＝銼刀　2＝砂紙　3＝筆塗（**按住空白鍵**才上漆）　4＝噴筆（右鍵按住噴霧）　5＝遮蔽　6＝布巾（按住空白擦拭）　·　色票 25 色＋原廠色＋🎨混色調色盤　·　Esc＝完成／再點任意處＝放下吸附
 </div>
 
 <button id="manualBtn">📖 說明書</button>
