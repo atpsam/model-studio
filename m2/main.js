@@ -376,7 +376,8 @@ function sndPage() {  // 說明書翻頁
 
 // ---------- M2 著色系統：每零件 6 面 CanvasTexture 漆層＋桌面污漬層 ----------
 let paintColor = '#3a5ba0';   // 'base'＝原廠色（漆層塗回純白＝還原塑膠色）
-let paintBtnHeld = false;      // M2第三轮：筆塗/布巾比照噴筆——按住右鍵才畫（滑鼠掃過不畫）
+let spaceHeld = false;         // M2第四轮：按住空白鍵＝工具生效（銼刀/砂紙/筆塗/噴筆/布巾）
+let rmbDown = false;           // 右鍵按住＝旋轉零件模式（期間不觸發工作衝程）
 let spraying = false, sprayTickT = 0;
 function paintHex() { return paintColor === 'base' ? '#ffffff' : paintColor; }
 let hissSrc = null, hissGain = null;
@@ -444,12 +445,14 @@ function stampFaceAt(ps, h, radius, alpha, hexColor, erase) {
   const ctx = ps.paint.ctxs[fi], S = 128;
   const x = h.uv.x * S, y = (1 - h.uv.y) * S;
   ctx.save();
-  ctx.globalAlpha = clamp(alpha, 0.02, 0.9);
+  ctx.globalAlpha = erase ? Math.max(alpha, 0.94) : clamp(alpha, 0.02, 0.9);   // M2第四轮：布巾近全覆蓋（溶劑擦拭），上漆仍半透明
   ctx.fillStyle = erase ? '#ffffff' : hexColor;
   for (let k = 0; k < 3; k++) {
     ctx.beginPath();
-    ctx.arc(x + (Math.random() - 0.5) * radius * 0.8, y + (Math.random() - 0.5) * radius * 0.8,
-      radius * (0.5 + Math.random() * 0.5), 0, Math.PI * 2);
+    const jr = erase ? radius * (0.9 + Math.random() * 0.2) : radius * (0.5 + Math.random() * 0.5);
+    const jx = erase ? (Math.random() - 0.5) * radius * 0.15 : (Math.random() - 0.5) * radius * 0.8;
+    const jy = jx;
+    ctx.arc(x + jx, y + jy, jr, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -482,7 +485,7 @@ function paintRayHitOn(ps, cx, cy) {
 // 筆塗/布巾：游標移動即刷（同打磨手感）——快筆淡、慢筆濃
 function tryDetailPaint(cx, cy) {
   if (!detail.working || !heldPart) return;
-  if (!paintBtnHeld) return;   // M2第三轮：按住右鍵才畫（放開＝只是移動，不上色）
+  if (!spaceHeld || rmbDown) return;   // M2第四轮：按住空白鍵才畫；右鍵旋轉期間不上色
   const erase = detail.tool === 'rag';
   if (detail.tool !== 'brush' && !erase) return;
   const ox = lastPaintX, oy = lastPaintY;
@@ -1634,11 +1637,11 @@ const dtlTapeBtn = document.getElementById('dtlTape');
 const dtlRagBtn = document.getElementById('dtlRag');
 const dtlCloseBtn = document.getElementById('dtlClose');
 const TOOL_HINTS = {
-  file: '銼刀：粗・快・磨過頭會刮傷——零件已定住，移动工具來回磨',
-  paper: '砂紙：細・慢・美觀不刮傷——零件已定住，移动工具來回磨',
-  brush: '筆塗：按住右鍵＋游標在零件表面移動＝上漆（放開即停；慢筆濃快筆淡）',
-  air: '噴筆：按住右鍵噴霧——噴霧無視範圍，會噴到相鄰零件與桌面！',
-  rag: '布巾：按住右鍵＋拖過零件面＝擦漆；拖過桌面＝擦污漬',
+  file: '銼刀：按住空白鍵＋移動來回磨（粗・快・磨過頭會刮傷）；右鍵拖曳＝旋轉零件',
+  paper: '砂紙：按住空白鍵＋移動來回研磨（細・慢・美觀）；右鍵拖曳＝旋轉零件',
+  brush: '筆塗：按住空白鍵＋游標在零件表面移動＝上漆（放開即停；慢筆濃快筆淡）',
+  air: '噴筆：按住空白鍵噴霧——噴霧無視範圍，會噴到相鄰零件與桌面！',
+  rag: '布巾：按住空白鍵＋拖過零件面＝擦漆；拖過桌面＝擦污漬',
   tape: ''
 };
 
@@ -1774,6 +1777,19 @@ function updateAirCone() {
 }
 // 噴霧落點判定：零件→該件漆層（遮蔽保護）；其餘表面（桌面/裁剪墊/托盘/盒子/工具）→桌面污漬
 function doSprayTick() {
+  // M2第四轮：手持件瞄到即命中（與筆塗同源直瞄，不被盒蓋/底座遮擋）；其餘走全場景命中
+  if (heldPart) {
+    const h = paintRayHitOn(heldPart, lastMouse.x, lastMouse.y);
+    if (h) {
+      if (heldPart.masked) {
+        if (Math.random() < 0.12) showTooltip('遮蔽保護了這件——沒有吃漆');
+        return;
+      }
+      initPaint(heldPart);
+      if (heldPart.paint) stampFaceAt(heldPart, h, 24, 0.055, paintHex(), false);
+      return;
+    }
+  }
   const hit = pickAt(lastMouse.x, lastMouse.y);
   if (hit && hit.kind === 'part' && hit.ps) {
     const ps = hit.ps;
@@ -1877,6 +1893,7 @@ function closeDetailInstant() { // 放下/吸附前強制還原（instant，避�
 function tryDetailRub(cx, cy) {
   if (!detail.working || !heldPart) return;
   if (detail.tool !== 'file' && detail.tool !== 'paper') return;   // M2：塗裝工具不做打磨判定
+  if (!spaceHeld || rmbDown) return;   // M2第四轮：銼刀/砂紙也要按住空白鍵才磨
   if (detail.tool === 'file' && detail.flipped) return;   // 只有銼刀有翻面概念
   if (Math.hypot(cx - lastRubX, cy - lastRubY) < 12) return;   // 需要實際往復移動
   lastRubX = cx; lastRubY = cy;
@@ -2065,24 +2082,10 @@ function onPointerDown(e) {
   lastRubX = -999; lastRubY = -999;
   lastPaintX = -999; lastPaintY = -999;
   if (e.button === 2) {
-    // M2：噴筆模式按住右鍵＝噴霧（不旋轉、不翻面）
-    if (detail.working && detail.tool === 'air') {
-      if (!spraying) { spraying = true; sprayTickT = 0; startHiss(); }
-      return;
-    }
-    // M2第三轮：筆塗/布巾比照噴筆——按住右鍵＝開始上漆/擦拭，放開即停（不觸發翻面/歸位/旋轉）
-    if (detail.working && (detail.tool === 'brush' || detail.tool === 'rag')) {
-      paintBtnHeld = true;
-      return;
-    }
-    // 第四轮：右鍵＝工作狀態翻面銼刀／手持工具自動飛回原位（不用再瞄小熱區）
-    if (detail.working && detail.tool === 'paper') { showTooltip('砂紙兩面都能磨，不用翻面'); return; }
-    if (detail.working && detail.tool === 'file') {
-      detail.flipped = !detail.flipped;
-      showTooltip(detail.flipped ? '翻面了——無齒面不能打磨，再右鍵翻回来' : '翻回来了——銼齒朝上，可以打磨');
-      return;
-    }
+    // M2第四轮：右鍵統一語意——手持工具(剪)＝歸位；其餘（含五個細節工具工作中）＝旋轉零件。
+    // 打磨/上漆/噴霧/擦拭一律由空白鍵門閂：按住空白＋移動才工作
     if (heldTool) { returnToolHome(); return; }
+    rmbDown = true;
     rotating = true;
     rotLastX = e.clientX; rotLastY = e.clientY;
     rotatingPart = heldPart || nearestLoosePart(70);
@@ -2175,6 +2178,15 @@ window.addEventListener('wheel', function (e) {
   placeCamera();
 }, { passive: true });
 window.addEventListener('keydown', function (e) {
+  // M2第四轮：空白鍵＝五工具門閂（按住才工作；噴筆按住＝持續噴）
+  if (e.code === 'Space') {
+    if (detail.bar && !manualOpen) {
+      spaceHeld = true;
+      if (detail.working && detail.tool === 'air' && heldPart && !spraying) { spraying = true; sprayTickT = 0; startHiss(); }
+      e.preventDefault();
+    }
+    return;
+  }
   if (e.key === 'Escape') {
     if (manualOpen) closeManual();
     else if (detail.bar) closeDetailSoft();   // 第四轮：Esc 收精細模式
@@ -2191,8 +2203,9 @@ window.addEventListener('keydown', function (e) {
     else if (e.key === '6') startWork('rag');
   }
 });
-window.addEventListener('mouseup', function (e) { if (e.button === 2) paintBtnHeld = false; });
-window.addEventListener('blur', function () { paintBtnHeld = false; });
+window.addEventListener('mouseup', function (e) { if (e.button === 2) rmbDown = false; });
+window.addEventListener('keyup', function (e) { if (e.code !== 'Space') return; spaceHeld = false; if (spraying) stopSpray(); });
+window.addEventListener('blur', function () { rmbDown = false; spaceHeld = false; if (spraying) stopSpray(); });
 window.addEventListener('resize', function () {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -2254,14 +2267,14 @@ function animate() {
   if (detail.bar && heldPart) {
     // 工具列固定於畫面上方中央（CSS），此處只更新狀態文字
     const nb = heldPart.burrs.length, nt = (heldPart.tips || []).length;
-    const toolTxt = TOOL_HINTS[detail.tool] ? ({ file: '銼刀：粗・快・會刮傷', paper: '砂紙：細・慢・美觀', brush: '筆塗：按住右鍵＋移動上漆', air: '噴筆：按住右鍵噴霧', rag: '布巾：按住右鍵拖過擦除' })[detail.tool] : '';
+    const toolTxt = TOOL_HINTS[detail.tool] ? ({ file: '銼刀：␣按住＋移動磨', paper: '砂紙：␣按住＋移動磨', brush: '筆塗：␣按住＋移動上漆', air: '噴筆：␣按住噴霧', rag: '布巾：␣按住拖過擦除' })[detail.tool] : '';
     dtlStatusEl.textContent = detail.working
       ? (detail.flipped ? '⚠ 無齒面—右鍵翻面' : toolTxt + '　毛邊 ' + nb + '・尖角 ' + nt + (heldPart.overFlagged ? '・⚠已刮傷' : ''))
         + (heldPart.masked ? '・已遮蔽🛡' : '')
       : '按 1＝銼刀 2＝砂紙 3＝筆塗 4＝噴筆 5＝遮蔽 6＝布巾';
   }
   // M2：噴筆噴霧——錐體跟瞄＋定時落漆（零件漆層/桌面污漬）
-  if (spraying && detail.working && detail.tool === 'air' && heldPart) {
+  if (spraying && !rmbDown && detail.working && detail.tool === 'air' && heldPart) {
     updateAirCone();
     sprayTickT += 1 / 60;
     if (sprayTickT >= 0.045) { sprayTickT = 0; doSprayTick(); }
@@ -2340,7 +2353,7 @@ window.dbg = {
       paintedCount: reqPaint(),
       paintColor: paintColor,
       spraying: spraying,
-      paintBtnHeld: paintBtnHeld,
+      spaceHeld: spaceHeld, rmbDown: rmbDown,
       fps: lastFps,
       errors: window.__errors,
       parts: allParts.map(function (p) {
@@ -2359,7 +2372,7 @@ window.dbg = {
       const d = ps.paint.ctxs[i].getImageData(0, 0, 128, 128).data;
       for (let k = 0; k < d.length; k += 4) if (d[k] < 250 || d[k + 1] < 250 || d[k + 2] < 250) nz++;
     }
-    return { nonzero: nz, color: paintColor, gate: paintBtnHeld, masked: !!ps.masked };
+    return { nonzero: nz, color: paintColor, space: spaceHeld, masked: !!ps.masked };
   },
   grabPart: function (id) {
     const ps = partStates[id];
