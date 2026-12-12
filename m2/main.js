@@ -378,6 +378,7 @@ function sndPage() {  // 說明書翻頁
 let paintColor = '#3a5ba0';   // 'base'＝原廠色（漆層塗回純白＝還原塑膠色）
 let spaceHeld = false;         // M2第四轮：按住空白鍵＝工具生效（銼刀/砂紙/筆塗/噴筆/布巾）
 let rmbDown = false;           // 右鍵按住＝旋轉零件模式（期間不觸發工作衝程）
+let pendingPick = null;        // M2第五轮：按下已組裝零件→拖>9px才拆下搬運；短點＝原地塗裝
 let spraying = false, sprayTickT = 0;
 function paintHex() { return paintColor === 'base' ? '#ffffff' : paintColor; }
 let hissSrc = null, hissGain = null;
@@ -1476,8 +1477,8 @@ function checkCompletion() {
     }
     completedShown = true;
     setTimeout(function () {
-      ovTitleEl.textContent = '🎉 M1 完成';
-      ovTextEl.textContent = '46 件必要零件全部組裝完成！從頭組到完 ✔ 下一步：M2 著色系統。';
+      ovTitleEl.textContent = '🎉 組裝完成！';
+      ovTextEl.textContent = '46 件必要零件全部組裝完成！按「繼續玩」後【直接點任一零件＝原地塗裝】，逐件上色；按住拖曳才拆下搬運。';
       overlayEl.style.display = 'flex';
     }, 600);
   }
@@ -1833,8 +1834,9 @@ function startWork(tool) {
   if (!detail.savedCam) detail.savedCam = { dist: camDist, target: camTarget.clone() };
   fileGroup = makeDetailTool(tool);
   scene.add(fileGroup);
-  // 初始定位在零件右下側（工作面朝左上＝對著零件）
-  fileGroup.position.set(heldPart.mesh.position.x + 0.18, heldPart.mesh.position.y + 0.06, heldPart.mesh.position.z + 0.18);
+  // 初始定位在零件右下側（工作面朝左上＝對著零件）；M2第五轮：用世界座標（原地塗裝時零件掛在組裝層級下）
+  const wpt = new THREE.Vector3(); heldPart.mesh.getWorldPosition(wpt);
+  fileGroup.position.set(wpt.x + 0.18, wpt.y + 0.06, wpt.z + 0.18);
   fileGroup.rotation.set(-0.12, 2.36, 0.10);
   dtlFileBtn.classList.toggle('active', tool === 'file');
   dtlPaperBtn.classList.toggle('active', tool === 'paper');
@@ -1890,6 +1892,25 @@ function closeDetailInstant() { // 放下/吸附前強制還原（instant，避�
   endWorkCam(true);
   if (heldPart) heldPart.mesh.scale.setScalar(0.7);
 }
+// ---------- M2第五轮：組裝後原地塗裝（不用拆下；點哪個零件就上哪個） ----------
+function openInPlacePaint(ps) {
+  if (ps.state !== 'assembled') return;
+  if (detail.bar && detail.inPlace && detail.part === ps) { closeDetailInPlace(); return; }   // 再點同一件＝退出
+  heldPart = ps; detail.inPlace = true;
+  openDetailUI(ps);
+  showTooltip('原地選中 ' + ps.id + '·' + ps.name + '：按 1~6 選工具（按住空白鍵工作）；點其他零件＝換目標上漆；Esc／點空白＝離開');
+  const wp = new THREE.Vector3(); ps.mesh.getWorldPosition(wp);
+  const d0 = camDist, tg0 = camTarget.clone();
+  const d1 = clamp(d0, 6.2, 9.0);
+  const tg1 = new THREE.Vector3(wp.x, Math.min(wp.y, 0.95), wp.z);
+  tween(0.35, function (k) { camDist = d0 + (d1 - d0) * k; camTarget.lerpVectors(tg0, tg1, k); placeCamera(); });
+}
+function closeDetailInPlace() {
+  if (!detail.bar || !detail.inPlace) return;
+  detail.bar = false; dtlBarEl.style.display = 'none';
+  stopWorkTool(); detail.inPlace = false; detail.part = null; heldPart = null;
+  endWorkCam(false);
+}
 function tryDetailRub(cx, cy) {
   if (!detail.working || !heldPart) return;
   if (detail.tool !== 'file' && detail.tool !== 'paper') return;   // M2：塗裝工具不做打磨判定
@@ -1933,7 +1954,7 @@ dtlPaintBtn.addEventListener('click', function (ev) { ev.stopPropagation(); star
 dtlAirBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('air'); });
 dtlTapeBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('tape'); });
 dtlRagBtn.addEventListener('click', function (ev) { ev.stopPropagation(); startWork('rag'); });
-dtlCloseBtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeDetailSoft(); });
+dtlCloseBtn.addEventListener('click', function (ev) { ev.stopPropagation(); if (detail.inPlace) closeDetailInPlace(); else closeDetailSoft(); });
 // M2第二轮：24 色＋原廠色＋混色调色盘（自命名色號不用商標——規格 §8.5）
 const PALETTE = [
   ['base', '原廠色（塗回塑膠底色）'],
@@ -1999,6 +2020,14 @@ function onPointerMove(e) {
   cursorEl.style.transform = 'translate(' + (e.clientX - 20) + 'px,' + (e.clientY - 30) + 'px)';
   crosshairEl.style.left = e.clientX + 'px';
   crosshairEl.style.top = e.clientY + 'px';
+  // M2第五轮：按住已組裝零件拖曳超過門檻＝拆下搬運（拆卸功能保留）
+  if (pendingPick && (e.buttons & 1)) {
+    if (Math.hypot(e.clientX - pendingPick.x, e.clientY - pendingPick.y) > 9) {
+      const pp = pendingPick; pendingPick = null;
+      detachPart(pp.ps); startCarry(pp.ps);
+    }
+    return;
+  }
   if (manualOpen) return;
   if (e.target && e.target.closest && e.target.closest('.dtl-ui')) return;  // 第四轮：工具列上不触发游戏动作
   if (detail.working) tryDetailRub(e.clientX, e.clientY);   // 第四轮：銼刀打磨判定
@@ -2116,6 +2145,7 @@ function onPointerDown(e) {
 
   if (!hit) {
     if (heldTool) returnToolHome();
+    if (detail.bar && detail.inPlace) closeDetailInPlace();
     return;
   }
 
@@ -2133,7 +2163,12 @@ function onPointerDown(e) {
       const ps = hit.ps;
       if (!ps) break;
       if (heldPart === ps) break;   // 第四轮：已手持此件時不重複觸發（避免重開工具列）
-      if (ps.state === 'assembled') { detachPart(ps); startCarry(ps); }
+      if (ps.state === 'assembled') {
+        // M2第五轮：已組裝零件——精細模式中原地点擊＝換目標原地塗裝；否则 pendingPick（短點開塗裝／拖曳拆下）
+        if (detail.bar && detail.inPlace) { openInPlacePaint(ps); return; }
+        if (!heldPart && !heldTool && mode === 'idle') { pendingPick = { ps: ps, x: e.clientX, y: e.clientY }; return; }
+        detachPart(ps); startCarry(ps);
+      }
       else if (ps.state === 'cut') { startCarry(ps); }
       else if (ps.state === 'onBoard') {
         showTooltip(ps.board === activeBoard ? '用模型剪剪下澆口才能拿' : '換到這片流道板再剪');
@@ -2169,6 +2204,7 @@ function onPointerUp(e) {
   // 第四轮修正：partCarry 改为黏性——放开左键不再掉下零件，改为下一次左键点击时放置
 }
 
+document.getElementById('ovClose').addEventListener('click', function () { overlayEl.style.display = 'none'; });
 window.addEventListener('pointermove', onPointerMove);
 window.addEventListener('pointerdown', onPointerDown);
 window.addEventListener('pointerup', onPointerUp);
@@ -2189,7 +2225,7 @@ window.addEventListener('keydown', function (e) {
   }
   if (e.key === 'Escape') {
     if (manualOpen) closeManual();
-    else if (detail.bar) closeDetailSoft();   // 第四轮：Esc 收精細模式
+    else if (detail.bar) { if (detail.inPlace) closeDetailInPlace(); else closeDetailSoft(); }   // Esc 收精細模式
     else if (heldTool) returnToolHome();
   }
   // 第四轮修正b：精細模式鍵盤選工具 1＝銼刀（粗快醜）／2＝砂紙（細慢美觀）
@@ -2203,7 +2239,14 @@ window.addEventListener('keydown', function (e) {
     else if (e.key === '6') startWork('rag');
   }
 });
-window.addEventListener('mouseup', function (e) { if (e.button === 2) rmbDown = false; });
+window.addEventListener('mouseup', function (e) {
+  if (e.button === 2) { rmbDown = false; return; }
+  if (e.button === 0 && pendingPick) {
+    const pp = pendingPick; pendingPick = null;
+    if (mode === 'idle' && !heldPart && !heldTool) openInPlacePaint(pp.ps);
+    else { detachPart(pp.ps); startCarry(pp.ps); }
+  }
+});
 window.addEventListener('keyup', function (e) { if (e.code !== 'Space') return; spaceHeld = false; if (spraying) stopSpray(); });
 window.addEventListener('blur', function () { rmbDown = false; spaceHeld = false; if (spraying) stopSpray(); });
 window.addEventListener('resize', function () {
@@ -2259,7 +2302,7 @@ function animate() {
   }
 
   // 第四轮：精細打磨模式視覺——手持放大/縮小、工具列跟隨、銼刀跟隨、相機聚焦
-  if (heldPart) {
+  if (heldPart && !detail.inPlace) {   // M2第五轮：原地塗裝不放大零件（掛在組裝層級，放大会爆开）
     const ts = detail.bar ? 0.7 * 1.9 : 0.7;
     const cs = heldPart.mesh.scale.x;
     if (Math.abs(cs - ts) > 0.002) heldPart.mesh.scale.setScalar(cs + (ts - cs) * Math.min(1, dt * 7));
@@ -2288,7 +2331,8 @@ function animate() {
       const stroke = Math.sin(timeAcc * 28) * 0.09 * fileKick;
       const tx = p.x + 0.18 - 0.707 * stroke;
       const tz = p.z + 0.18 - 0.707 * stroke;
-      fileGroup.position.lerp(new THREE.Vector3(tx, heldPart.mesh.position.y + 0.06, tz), 0.5);
+      const wy = new THREE.Vector3(); heldPart.mesh.getWorldPosition(wy);   // M2第五轮：世界 y（原地塗裝時 local y 是接口偏移）
+      fileGroup.position.lerp(new THREE.Vector3(tx, wy.y + 0.06, tz), 0.5);
     }
     fileGroup.rotation.set(-0.12, 2.36, 0.10);
     const inner = fileGroup.userData.inner;

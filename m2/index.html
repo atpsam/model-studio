@@ -154,7 +154,7 @@
 </div>
 
 <div id="hint" class="panel">
-  點零件＝拿起放大　·　1＝銼刀　2＝砂紙　3＝筆塗　4＝噴筆　5＝遮蔽　6＝布巾　·　**按住空白鍵＝工具運作**（磨/畫/噴/擦），放開即停　·　**右鍵拖曳＝旋轉零件**　·　色票 25 色＋原廠色＋🎨混色調色盤　·　Esc＝完成／再點任意處＝放下吸附
+  **組裝後：單點零件＝原地塗裝（不用拆！）**　·　按住拖曳＝拆下搬運　·　1＝銼刀　2＝砂紙　3＝筆塗　4＝噴筆　5＝遮蔽　6＝布巾　·　**按住空白鍵＝工具運作**（磨/畫/噴/擦），放開即停　·　**右鍵拖曳＝旋轉零件**　·　24 色＋原廠色＋🎨混色調色盤　·　Esc＝完成／再點任意處＝放下吸附
 </div>
 
 <button id="manualBtn">📖 說明書</button>
@@ -169,7 +169,10 @@
 <div id="overlay"><div class="card">
   <h2 id="ovTitle">🎉 M1 完成</h2>
   <p id="ovText"></p>
-  <button onclick="location.reload()">重新來過</button>
+  <div style="display:flex;gap:10px;justify-content:center;">
+    <button id="ovClose">繼續玩</button>
+    <button onclick="location.reload()">重新來過</button>
+  </div>
 </div></div>
 
 <script src="three.min.js"></script>
